@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Политика polkit для привилегированного помощника fancontrol-gui.
+  При установке make заменяет @HELPER_PATH@ на фактический путь к помощнику.
+
+  ПАРОЛЬ НЕ ЗАПРАШИВАЕТСЯ: программа рассчитана на автозапуск при входе.
+  Локальный вошедший пользователь (allow_active / allow_inactive) может
+  запускать помощник без аутентификации; без локального сеанса (allow_any —
+  например, по ssh) по-прежнему нужен пароль администратора.
+
+  Помощник умеет только включать/выключать ручной режим вентиляторов и
+  записывать их обороты в пределах fanN_min..fanN_max, поэтому риск от
+  бессрочного разрешения ограничен самими вентиляторами.
+
+  Если пароль всё-таки нужен — верните auth_admin_keep в allow_active.
+-->
+<policyconfig>
+  <vendor>fancontrol-gui</vendor>
+
+  <action id="org.fancontrol.gui.helper">
+    <description>Control fan speeds</description>
+    <description xml:lang="ru">Управление скоростью вентиляторов</description>
+    <message>Authentication is required to control the fans</message>
+    <message xml:lang="ru">Для управления вентиляторами требуется аутентификация</message>
+    <icon_name>org.fancontrol.gui</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER_PATH@</annotate>
+  </action>
+</policyconfig>

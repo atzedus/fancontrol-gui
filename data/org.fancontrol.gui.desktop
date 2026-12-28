@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Fan Control
+Name[ru]=Управление вентиляторами
+Comment=Controls fan speeds from a temperature sensor
+Comment[ru]=Управляет оборотами вентиляторов по температуре выбранного датчика
+Exec=fancontrol-gui
+Icon=org.fancontrol.gui
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupNotify=false
