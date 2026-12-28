@@ -54,8 +54,10 @@ SPEC_VERSION="$(sed -n 's/^Version:[[:space:]]*//p' "$ROOT/packaging/fancontrol-
 DEB_VERSION="$(sed -n '1s/^fancontrol-gui (\([^)]*\)) .*/\1/p' "$ROOT/debian/changelog")"
 [[ "$VERSION" == "$SPEC_VERSION" && "$VERSION" == "$DEB_VERSION" ]] \
     || fail "версия в Makefile ($VERSION), spec ($SPEC_VERSION) и debian/changelog ($DEB_VERSION) расходится"
-if [[ -n "${GITHUB_REF_NAME:-}" && "$GITHUB_REF_NAME" != v"$VERSION" ]]; then
-    fail "тег $GITHUB_REF_NAME не соответствует версии $VERSION в Makefile"
+# В GitHub Actions тег с номером версии должен совпадать с версией в Makefile.
+# Для веток и запросов на слияние имя ссылки — не тег, там проверки нет.
+if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "${GITHUB_REF_NAME:-}" != v"$VERSION" ]]; then
+    fail "тег ${GITHUB_REF_NAME:-} не соответствует версии $VERSION в Makefile"
 fi
 
 # --- Docker -----------------------------------------------------------------
