@@ -467,10 +467,10 @@ GtkWidget *settings_pane_new(App *a)
     /* --- Диапазон температуры --- */
     gtk_grid_attach(grid, label_new(_("Temperature range:"), 0, FALSE), 0, 1, 1, 1);
     GtkWidget *range = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    a->min_spin = spin_new(60, 0, TEMP_ABS_MAX - 1, 1, 5, 0);
+    a->min_spin = spin_new(FC_CONFIG_DEFAULT_MIN_TEMP, 0, TEMP_ABS_MAX - 1, 1, 5, 0);
     gtk_widget_set_tooltip_text(a->min_spin, _("Lower bound of the range. The fans run at their minimum while the "
                                                 "temperature is below the ramp start."));
-    a->max_spin = spin_new(85, 1, TEMP_ABS_MAX, 1, 5, 0);
+    a->max_spin = spin_new(FC_CONFIG_DEFAULT_MAX_TEMP, 1, TEMP_ABS_MAX, 1, 5, 0);
     gtk_widget_set_tooltip_text(a->max_spin, _("Above this temperature the fans run at their maximum."));
     g_signal_connect(a->min_spin, "value-changed", G_CALLBACK(on_range_changed), a);
     g_signal_connect(a->max_spin, "value-changed", G_CALLBACK(on_range_changed), a);
@@ -483,7 +483,7 @@ GtkWidget *settings_pane_new(App *a)
     /* --- Начало разгона --- */
     gtk_grid_attach(grid, label_new(_("Ramp start:"), 0, FALSE), 0, 2, 1, 1);
     GtkWidget *ramp_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    a->ramp_spin = spin_new(40, 0, 100, 5, 25, 0);
+    a->ramp_spin = spin_new(FC_CONFIG_DEFAULT_RAMP_PERCENT, 0, 100, 5, 25, 0);
     gtk_widget_set_tooltip_text(a->ramp_spin,
                                 _("The share of the range during which the fans hold their minimum; the\nramp up "
                                    "to the maximum starts after it. 0 % — the ramp starts right at\nthe minimum "
@@ -631,7 +631,7 @@ void settings_rebuild_fans(App *a)
     GList *children = gtk_container_get_children(GTK_CONTAINER(grid));
     g_list_free_full(children, (GDestroyNotify)gtk_widget_destroy);
 
-    const gchar *headers[] = { _("Fan"), _("Speed: now → target"), _("Range"), _("Coefficient") };
+    const gchar *headers[] = { _("Fan"), _("Speed"), _("Range"), _("Coefficient") };
     for (gint c = 0; c < 4; c++) {
         GtkWidget *label = label_new(headers[c], (c == 1 || c == 2) ? 1.0 : 0.0, TRUE);
         gtk_widget_set_halign(label, GTK_ALIGN_START);
@@ -662,11 +662,15 @@ void settings_rebuild_fans(App *a)
         }
         gtk_widget_set_halign(fu->row_range, GTK_ALIGN_END);
 
-        fu->row_coef = spin_new(config_get_coef(a->cfg, f->name), FC_COEF_MIN, FC_COEF_MAX, 0.05, 0.1, 2);
+        /* Шаг стрелок мелкий, а PageUp/PageDown перебрасывает на единицу — до
+         * большого коэффициента не приходится добираться сотней щелчков. */
+        fu->row_coef = spin_new(config_get_coef(a->cfg, f->name), FC_COEF_MIN, FC_COEF_MAX, 0.05, 1.0, 2);
         gtk_widget_set_tooltip_text(fu->row_coef,
                                     _("How many times to scale the calculated rise above the minimum.\n1.00 — as "
-                                       "calculated; 1.20 — faster by 20 %; 0.80 — slower.\nThe speed always stays "
-                                       "within the fan's range."));
+                                       "calculated; 1.20 — faster by 20 %; 0.80 — slower.\nAbove 1.00 the maximum is "
+                                       "reached earlier: at 2.00 — halfway along the ramp, at 4.00 — after a quarter "
+                                       "of it; 0.00 — always the minimum.\nThe speed always stays within the fan's "
+                                       "range."));
         gtk_widget_set_sensitive(fu->row_coef, f->has_limits);
         g_signal_connect(fu->row_coef, "value-changed", G_CALLBACK(on_coef_changed), fu);
 
@@ -685,25 +689,16 @@ void settings_rebuild_fans(App *a)
     gtk_widget_show_all(a->fans_grid);
 }
 
-/* Живые значения: обороты и цель у каждого вентилятора. */
+/* Живые значения: обороты каждого вентилятора. */
 void settings_update_live(App *a)
 {
     for (guint i = 0; i < a->fans_ui->len; i++) {
         FanUi *fu = a->fans_ui->pdata[i];
         if (fu->row_now == NULL)
             continue;
-        HwmonFan *f = fu->fan;
 
         gint rpm = 0;
-        gboolean have = hwmon_read_fan_rpm(f, &rpm);
-        gchar *text;
-        if (f->has_limits && a->temp_valid && a->controlling) {
-            gint target = control_target_rpm(a->cur_temp, config_ramp_temp(a->cfg), a->cfg->max_temp,
-                                             f->min, f->max, config_get_coef(a->cfg, f->name));
-            text = have ? g_strdup_printf("%d → %d", rpm, target) : g_strdup_printf("— → %d", target);
-        } else {
-            text = have ? g_strdup_printf("%d", rpm) : g_strdup("—");
-        }
+        gchar *text = hwmon_read_fan_rpm(fu->fan, &rpm) ? g_strdup_printf("%d", rpm) : g_strdup("—");
         gtk_label_set_text(GTK_LABEL(fu->row_now), text);
         g_free(text);
     }

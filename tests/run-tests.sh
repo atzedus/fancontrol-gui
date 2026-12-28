@@ -70,6 +70,15 @@ msgfmt --check --check-format -o /dev/null "$ROOT/po/ru.po" 2>"$TMP/msgfmt.log" 
     || { fail "po/ru.po не проходит проверку msgfmt"; cat "$TMP/msgfmt.log"; }
 msgcmp "$ROOT/po/ru.po" "$ROOT/po/fancontrol-gui.pot" 2>"$TMP/msgcmp.log" \
     && pass "перевод соответствует шаблону" || { fail "po/ru.po и шаблон расходятся"; cat "$TMP/msgcmp.log"; }
+# Строка может быть в переводе, но остаться пустой или неточной (fuzzy) — тогда
+# в интерфейсе будет английский текст. msgfmt пересчитывает такие строки.
+stat_ru=$(LC_ALL=C msgfmt --statistics -o /dev/null "$ROOT/po/ru.po" 2>&1)
+stat_pot=$(LC_ALL=C msgfmt --statistics -o /dev/null "$ROOT/po/fancontrol-gui.pot" 2>&1)
+check_eq "в переводе нет пустых и неточных (fuzzy) строк" "all translated" \
+    "$(echo "$stat_ru" | grep -qE '^[0-9]+ translated messages\.$' && echo "all translated" || echo "$stat_ru")"
+pot_total=0
+for n in $(echo "$stat_pot" | grep -oE '[0-9]+'); do pot_total=$((pot_total + n)); done
+check_eq "переведено столько же строк, сколько в шаблоне" "$pot_total" "$(echo "$stat_ru" | grep -oE '^[0-9]+')"
 xgettext --language=C --from-code=UTF-8 --no-location --keyword=_ --keyword=_n:1,2 -o "$TMP/fresh.pot" \
     "$ROOT"/src/*.c "$ROOT"/src/helper/*.c
 msgcmp --use-untranslated "$ROOT/po/ru.po" "$TMP/fresh.pot" 2>"$TMP/msgcmp2.log" \

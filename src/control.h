@@ -22,7 +22,8 @@ gdouble control_curve(gint temp_c, gint ramp_temp, gint max_temp);
  *   target = fan_min + (base - fan_min) * coef
  *
  * coef = 1.0 — расчётная скорость; 1.2 — превышение над минимумом на 20 %
- * больше (вентилятор крутится быстрее); 0.8 — медленнее.
+ * больше (вентилятор крутится быстрее); 0.8 — медленнее. Выше 1.0 максимум
+ * достигается на доле разгона 1/coef; 0 — всегда минимум.
  * Результат всегда лежит в [fan_min; fan_max].
  */
 gint control_target_rpm(gint temp_c, gint ramp_temp, gint max_temp,

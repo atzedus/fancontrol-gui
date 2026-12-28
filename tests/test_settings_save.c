@@ -123,9 +123,9 @@ int main(int argc, char **argv)
     settings_sync(&fc);
 
     CHECK(fc.fan_dev != NULL && fc.fans_ui->len == 2);
-    CHECK(fc.cfg->min_temp == 60 && fc.cfg->max_temp == 85);
-    CHECK(fc.cfg->ramp_percent == 40); /* умолчание: минимум до 70 °C, дальше разгон */
-    CHECK(config_ramp_temp(fc.cfg) == 70);
+    CHECK(fc.cfg->min_temp == 50 && fc.cfg->max_temp == 85);
+    CHECK(fc.cfg->ramp_percent == 30); /* умолчание: минимум до 61 °C, дальше разгон */
+    CHECK(config_ramp_temp(fc.cfg) == 61);
     CHECK(fc.sensor != NULL && fc.sensor->index == 1);
 
     /* Меняем настройки — те же обработчики, что и при вводе пользователем. */
@@ -231,14 +231,25 @@ int main(int argc, char **argv)
     CHECK(fabs(config_get_coef(typo, "fan1") - 1.25) < 1e-9); /* остальные на месте */
     config_free(typo);
 
-    /* Файл от прежней версии программы, где начала разгона нет: берётся 40 %.
+    /* Большие коэффициенты читаются из файла как есть, сверх FC_COEF_MAX —
+     * обрезаются до него; поле в окне имеет тот же диапазон. */
+    CHECK(g_file_set_contents(path, "[FanCoef]\nfan1=12.5\nfan2=99\n", -1, NULL));
+    Config *large = config_load();
+    CHECK(fabs(config_get_coef(large, "fan1") - 12.5) < 1e-9);
+    CHECK(config_get_coef(large, "fan2") == FC_COEF_MAX);
+    config_free(large);
+    gdouble lo = -1.0, hi = -1.0;
+    gtk_spin_button_get_range(GTK_SPIN_BUTTON(((FanUi *)fc.fans_ui->pdata[0])->row_coef), &lo, &hi);
+    CHECK(lo == FC_COEF_MIN && hi == FC_COEF_MAX);
+
+    /* Файл от прежней версии программы, где начала разгона нет: берётся 30 %.
      * Значение вне 0..100 ограничивается; устаревший ключ RampStart (в градусах,
      * из недолгой промежуточной версии) не мешает. Файл после проверки
      * возвращаем как был. */
     CHECK(g_file_set_contents(path, "[Control]\nMinTemp=50\nMaxTemp=90\n", -1, NULL));
     Config *old_file = config_load();
-    CHECK(old_file->ramp_percent == 40);
-    CHECK(config_ramp_temp(old_file) == 66); /* 50 + 40 * 0.4 */
+    CHECK(old_file->ramp_percent == 30);
+    CHECK(config_ramp_temp(old_file) == 62); /* 50 + 40 * 0.3 */
     config_free(old_file);
     CHECK(g_file_set_contents(path, "[Control]\nMinTemp=50\nMaxTemp=90\nRampPercent=200\n", -1, NULL));
     old_file = config_load();
@@ -250,7 +261,7 @@ int main(int argc, char **argv)
     config_free(old_file);
     CHECK(g_file_set_contents(path, "[Control]\nMinTemp=50\nMaxTemp=90\nRampStart=70\n", -1, NULL));
     old_file = config_load();
-    CHECK(old_file->ramp_percent == 40); /* устаревший ключ в градусах игнорируется */
+    CHECK(old_file->ramp_percent == 30); /* устаревший ключ в градусах игнорируется */
     config_free(old_file);
     CHECK(fixed != NULL && g_file_set_contents(path, fixed, -1, NULL));
     g_free(fixed);

@@ -391,6 +391,9 @@ int main(int argc, char **argv)
             if (geteuid() != 0)
                 locale_dir = argv[i];
         } else {
+            /* Сообщение о неправильном аргументе — уже с тем каталогом
+             * переводов, который успели прочитать. */
+            bindtextdomain(PACKAGE, locale_dir);
             fprintf(stderr, _("usage: %s [--sys-root DIR] [--locale-dir DIR]\n"), argv[0]);
             return 2;
         }

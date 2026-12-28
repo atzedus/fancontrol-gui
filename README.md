@@ -27,9 +27,9 @@ the icon, a tooltip, and opens a menu on click.
   - minimum and maximum temperature and the **ramp start** — spin boxes;
   - the fan device;
   - the polling interval;
-  - **a coefficient for each fan** — how much to scale the calculated rise
-    above the minimum (1.00 — as calculated, 1.20 — 20 % faster,
-    0.80 — slower);
+  - **a coefficient for each fan**, from 0 to 20 — how much to scale the
+    calculated rise above the minimum (1.00 — as calculated, 1.20 — 20 %
+    faster, 0.80 — slower; above 1.00 the fan reaches its maximum earlier);
   - whether to show the temperature next to the tray icon;
   - **autostart at login** — without a password prompt.
 - Fan speed never leaves the fan's `fanN_min…fanN_max` range.
@@ -155,15 +155,19 @@ password.
 2. **Temperature range** and **ramp start**: while the temperature is not
    above the ramp start, the fans run at their minimum; above it they ramp up
    linearly and reach the maximum at the maximum temperature of the range.
-   The ramp start is set as a share of the range (40 % by default — 70 °C for
-   60…85 °C), and the resulting temperature is shown next to it. That is why
+   The ramp start is set as a share of the range (30 % by default — 61 °C for
+   50…85 °C), and the resulting temperature is shown next to it. That is why
    it needs no adjusting when you change the minimum or maximum: the curve
    simply follows the range. 0 % — the ramp starts right at the minimum,
    100 % — minimum all the way up to the maximum. A degree costs the same
    along the whole ramp, so the fans do not jump to full speed from a single
    degree right at the limit.
-3. **Coefficient** for each fan: shifts the whole curve up or down
-   proportionally, never leaving the fan's limits.
+3. **Coefficient** for each fan, from 0 to 20: multiplies the calculated rise
+   above the minimum, never leaving the fan's limits. 1.00 is the curve as
+   calculated. Above 1.00 the fan runs ahead of the curve and reaches its
+   maximum earlier — at 2.00 halfway along the ramp, at 4.00 after a quarter
+   of it, at 20 practically right at the ramp start. Below 1.00 it lags
+   behind the curve, and at 0.00 it stays at its minimum all the time.
 
 Fan speed does not twitch with every fluctuation of the readings: the program
 responds to warming immediately, but lowers the speed only when the
@@ -220,7 +224,7 @@ a translation breaks a format specifier.
   closed. Coefficients are stored in the group `[FanCoef]` as `fan1=1.25`; a
   typo in a coefficient is harmless — 1.0 is used. The ramp start is
   `RampPercent` (a share of the range, in percent) in the group `[Control]`;
-  if it is missing, 40 % is used.
+  if it is missing, 30 % is used.
 - Autostart: `~/.config/autostart/org.fancontrol.gui.desktop`.
 - Installed: `/usr/bin/fancontrol-gui`,
   `/usr/libexec/fancontrol-helper`,
@@ -250,11 +254,10 @@ a translation breaks a format specifier.
 
 Two controllers must not run at the same time. Before starting the new one,
 stop the old one (`sudo pkill -f 'fancontrol/fancontrol'`) and untick its
-entry (`FANControl`) in *Startup Applications*. The default range is 60–85 °C
-— the lower bound is the one set by the original program's `fancontrol.sh`,
-the upper one is that program's default; the variables
-`FANCONTROL_MIN_TEMP` and `FANCONTROL_MAX_TEMP` are honoured until there is a
-settings file of our own.
+entry (`FANControl`) in *Startup Applications*. The default range is 50…85 °C
+with the ramp starting at 61 °C. Until there is a settings file of our own,
+the old program's variables `FANCONTROL_MIN_TEMP` and `FANCONTROL_MAX_TEMP`
+replace the bounds of the range.
 
 ## If something goes wrong
 

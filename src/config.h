@@ -8,12 +8,17 @@
 
 G_BEGIN_DECLS
 
-#define FC_CONFIG_DEFAULT_MIN_TEMP 60   /* как в fancontrol.sh (FANCONTROL_MIN_TEMP=60) */
+/* Умолчания подобраны по датчику видеокарты iMac 12,1 (в покое 54–56 °C,
+ * в игре 62–76 °C): вентиляторы молчат до 61 °C, максимум при 85 °C. */
+#define FC_CONFIG_DEFAULT_MIN_TEMP 50
 #define FC_CONFIG_DEFAULT_MAX_TEMP 85
-#define FC_CONFIG_DEFAULT_RAMP_PERCENT 40 /* начало разгона: 40 % диапазона (60..85 -> 70 °C) */
+#define FC_CONFIG_DEFAULT_RAMP_PERCENT 30 /* начало разгона: 30 % диапазона (50..85 -> 61 °C) */
 #define FC_CONFIG_DEFAULT_INTERVAL 2    /* секунды, как в исходной программе */
+/* Коэффициент умножает превышение над минимумом. Больше 1 — вентилятор
+ * обгоняет кривую и доходит до максимума на доле разгона 1/coef (2.0 — на
+ * середине, 20.0 — практически сразу); 0 — всегда минимум. */
 #define FC_COEF_MIN 0.0
-#define FC_COEF_MAX 2.0
+#define FC_COEF_MAX 20.0
 
 typedef struct {
     gchar     *sensor_id;    /* id (realpath) устройства датчика или NULL */
