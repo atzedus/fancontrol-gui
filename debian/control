@@ -1,0 +1,32 @@
+Source: fancontrol-gui
+Section: utils
+Priority: optional
+Maintainer: Roman A. Grigorovich <atz@mail.ru>
+Build-Depends: debhelper-compat (= 13),
+               libgtk-3-dev,
+               libxapp-dev,
+               pkg-config,
+               gettext
+Standards-Version: 4.6.2
+Homepage: https://github.com/atzedus/fancontrol-gui
+Vcs-Browser: https://github.com/atzedus/fancontrol-gui
+Vcs-Git: https://github.com/atzedus/fancontrol-gui.git
+Rules-Requires-Root: no
+
+Package: fancontrol-gui
+Architecture: any
+Depends: pkexec | policykit-1,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Description: controls fan speeds from a temperature sensor
+ A tray application that adjusts the fan speed of the computer according to
+ the temperature of a chosen hardware sensor. The speed follows a linear
+ ramp between a minimum and a maximum temperature, with a separate
+ coefficient for each fan, and never leaves the limits of the fan itself.
+ .
+ The interface runs as a regular user; writing to the hardware is done by a
+ small privileged helper that returns the fans to system control when the
+ program exits. A polkit policy installed with the package lets a local
+ user run the helper without a password, so the program can start at
+ login. The interface is in English or Russian, following the system
+ language.

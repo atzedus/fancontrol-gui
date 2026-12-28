@@ -5,19 +5,25 @@
 # каталоге. Запуск: ./build.sh test  (или make check).
 #
 # Для последнего теста нужен графический сеанс (значок на пару секунд
-# появится в трее) и утилита gdbus.
+# появится в трее) и утилита gdbus. Чтобы не показывать окно на экране
+# (например, идёт полноэкранная игра), задайте FANCONTROL_TEST_NO_SCREEN=1.
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/build"
-GUI="$BUILD/fancontrol-gui"
-HELPER="$BUILD/fancontrol-helper"
+# Какие бинарники проверять в сквозных тестах: собранные в build/, а при
+# проверке установленного пакета (packaging/test-install.sh) — файлы пакета.
+GUI="${FANCONTROL_TEST_GUI:-$BUILD/fancontrol-gui}"
+HELPER="${FANCONTROL_TEST_HELPER:-$BUILD/fancontrol-helper}"
 CC="${CC:-cc}"
 
 for f in "$GUI" "$HELPER"; do
     [[ -x "$f" ]] || { echo "Сначала соберите программу: ./build.sh" >&2; exit 1; }
 done
+# pgrep ищет процессы помощника; в минимальных контейнерах его может не быть,
+# и тогда проверки без него молча «проходят».
+command -v pgrep >/dev/null 2>&1 || { echo "Нет pgrep (пакет procps) — без него не проверить, завершился ли помощник." >&2; exit 1; }
 
 # GUI-тесты запускают программу с тем же идентификатором приложения. Чтобы не
 # задеть работающую fancontrol-gui (и не мигать значком в панели), тесты
@@ -84,6 +90,18 @@ xgettext --language=C --from-code=UTF-8 --no-location --keyword=_ --keyword=_n:1
 msgcmp --use-untranslated "$ROOT/po/ru.po" "$TMP/fresh.pot" 2>"$TMP/msgcmp2.log" \
     && pass "в коде нет строк без перевода" \
     || { fail "в коде есть строки, которых нет в po/ru.po (нужны make pot и msgmerge)"; cat "$TMP/msgcmp2.log"; }
+
+echo "== 1e. Упаковка =="
+# Номер версии записан в трёх местах; при выпуске релиза они должны совпадать.
+version_make="$(sed -n 's/^VERSION[[:space:]]*[:?]*=[[:space:]]*//p' "$ROOT/Makefile")"
+check_eq "в debian/changelog та же версия, что в Makefile" "$version_make" \
+    "$(sed -n '1s/^fancontrol-gui (\([^)]*\)) .*/\1/p' "$ROOT/debian/changelog")"
+check_eq "в spec та же версия, что в Makefile" "$version_make" \
+    "$(sed -n 's/^Version:[[:space:]]*//p' "$ROOT/packaging/fancontrol-gui.spec")"
+if command -v desktop-file-validate >/dev/null 2>&1; then
+    desktop-file-validate "$ROOT/data/org.fancontrol.gui.desktop" 2>"$TMP/desktop.log" \
+        && pass "файл меню корректен" || { fail "ошибки в файле меню"; cat "$TMP/desktop.log"; }
+fi
 
 # ---------------------------------------------------------------------------
 # Поддельное sysfs: hwmon9 — «видеокарта» с датчиком, hwmon10 — «applesmc»
@@ -303,7 +321,7 @@ if wait_file "$SMC/fan1_output" 2117 6; then pass "снова потеплело
 gui_window_id() { # печатает идентификатор окна программы или пусто
     wmctrl -lp 2>/dev/null | awk -v p="$GUI_PID" '$3==p {print $1; exit}'
 }
-if command -v wmctrl >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
+if [[ -z "${FANCONTROL_TEST_NO_SCREEN:-}" ]] && command -v wmctrl >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
     sleep 1
     [[ -z "$(gui_window_id)" ]] && pass "--hidden: при запуске окно не показывается, программа только в трее" \
                                || fail "--hidden: окно показано при запуске"
@@ -318,7 +336,7 @@ if command -v wmctrl >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
     [[ -z "$(gui_window_id)" ]] && pass "закрытие окна прячет его в трей" || fail "окно не скрылось"
     check_eq "программа продолжает работать" "alive" "$(kill -0 "$GUI_PID" 2>/dev/null && echo alive || echo dead)"
 else
-    echo "  пропущено: нет wmctrl (проверки окна на экране)"
+    echo "  пропущено: проверки окна на экране (нет wmctrl или FANCONTROL_TEST_NO_SCREEN=1)"
 fi
 
 if command -v gdbus >/dev/null 2>&1; then

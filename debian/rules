@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+# Сборка пакета Debian: стандартные правила debhelper.
+#
+# Программа собирается обычным make (цель all в Makefile), установка —
+# make install DESTDIR=debian/fancontrol-gui (цель install в Makefile).
+# Набор тестов при сборке пакета не запускается: ему нужен экран и шина
+# D-Bus; в репозитории для этого есть ./build.sh test, а при выпуске версии
+# пакеты проверяются в контейнерах (packaging/build-release.sh --test).
+
+%:
+	dh $@

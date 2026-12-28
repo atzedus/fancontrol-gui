@@ -67,6 +67,50 @@ fancontrol-helper  (as root, via pkexec)          writing fanN_manual / fanN_out
 - If someone else resets the fan mode (another program, resuming from sleep),
   the helper re-checks manual mode before every write and re-enables it.
 
+## Installing from a package
+
+Ready-made packages are on the [releases page](https://github.com/atzedus/fancontrol-gui/releases):
+
+- `fancontrol-gui_<version>_amd64.deb` — Linux Mint 21+, Ubuntu 22.04+,
+  Debian 12+:
+
+  ```bash
+  sudo apt install ./fancontrol-gui_0.1.0_amd64.deb
+  ```
+
+- `fancontrol-gui-<version>-1.x86_64.rpm` — Fedora, RHEL 9+ and its clones
+  (AlmaLinux, Rocky). On RHEL clones enable EPEL first (`sudo dnf install
+  epel-release`): the X-Apps library lives there.
+
+  ```bash
+  sudo dnf install ./fancontrol-gui-0.1.0-1.x86_64.rpm
+  ```
+
+- `fancontrol-gui-<version>-1.opensuse.x86_64.rpm` — openSUSE Leap 15.6+
+  and Tumbleweed:
+
+  ```bash
+  sudo zypper install --allow-unsigned-rpm ./fancontrol-gui-0.1.0-1.opensuse.x86_64.rpm
+  ```
+
+  The package is not signed, so without that option zypper asks whether to
+  continue — answer yes.
+
+- `fancontrol-gui-<version>.tar.gz` — the sources, for other distributions:
+  build them with `./build.sh install` (see below).
+- `SHA256SUMS` — checksums of all the files (`sha256sum -c SHA256SUMS`).
+
+Each package is built on the oldest supported system of its family, so it
+runs on every newer release: the `.deb` on Ubuntu 22.04, the Fedora/RHEL
+`.rpm` on Rocky Linux 9, the openSUSE `.rpm` on Leap 15.6. Before a release
+every package is installed in containers of Ubuntu 22.04, Ubuntu 24.04,
+Debian 12, Rocky Linux 9, Fedora and openSUSE Leap, and the self-tests are
+run there. 64-bit x86 only.
+
+Problems with a package are best reported together with the output of
+`dpkg -L fancontrol-gui` (or `rpm -ql fancontrol-gui`) and your distribution
+version.
+
 ## Requirements
 
 - Linux Mint 21 or newer (Cinnamon, MATE or XFCE), or a compatible
@@ -118,8 +162,30 @@ src/helper/fancontrol-helper.c  the privileged helper
 po/fancontrol-gui.pot         the list of all translatable strings
 po/ru.po                      the Russian translation
 data/                         icons, menu entry, polkit policy
+debian/                       the Debian package (.deb)
+packaging/                    the RPM spec and the release build script
+.github/workflows/            tests and releases on GitHub
 tests/                        self-tests
 ```
+
+## Making a release
+
+1. Set the new version in three places: `VERSION` in `Makefile`, a new entry
+   on top of `debian/changelog`, and `Version:` plus `%changelog` in
+   `packaging/fancontrol-gui.spec`. `./build.sh test` fails if they differ.
+2. Tag the commit and push:
+
+   ```bash
+   git tag v0.2.0 && git push && git push --tags
+   ```
+
+3. GitHub Actions builds the packages, installs and tests each of them in
+   containers of the target systems, and attaches them to the release — see
+   `.github/workflows/release.yml`. If a check fails, the release is not
+   created and GitHub sends a mail.
+
+To try the packaging locally before a release (needs Docker): `./packaging/build-release.sh --test`.
+The files land in `dist/`.
 
 ## Running
 

@@ -1,0 +1,7 @@
+fancontrol-gui (0.1.0) unstable; urgency=medium
+
+  * First public release: tray icon with the current temperature, settings
+    window, a coefficient for each fan, passwordless autostart at login,
+    English and Russian interface.
+
+ -- Roman A. Grigorovich <atz@mail.ru>  Mon, 28 Dec 2026 18:00:00 +0300

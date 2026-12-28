@@ -1,3 +1,14 @@
 build/
+dist/
 *.o
 po/*.po~
+# Остатки сборки пакета Debian прямо в рабочем каталоге
+# (packaging/build-release.sh собирает в контейнере и их не оставляет).
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/*.substvars
+debian/files
+debian/fancontrol-gui/
+*.deb
+*.changes
+*.buildinfo

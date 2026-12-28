@@ -69,6 +69,49 @@ fancontrol-helper  (от root, через pkexec)        запись fanN_manua
   сна), помощник перед каждой записью проверяет ручной режим и включает его
   заново.
 
+## Установка из пакета
+
+Готовые пакеты лежат на [странице релизов](https://github.com/atzedus/fancontrol-gui/releases):
+
+- `fancontrol-gui_<версия>_amd64.deb` — Linux Mint 21+, Ubuntu 22.04+,
+  Debian 12+:
+
+  ```bash
+  sudo apt install ./fancontrol-gui_0.1.0_amd64.deb
+  ```
+
+- `fancontrol-gui-<версия>-1.x86_64.rpm` — Fedora, RHEL 9+ и его клоны
+  (AlmaLinux, Rocky). На клонах RHEL сначала включите EPEL
+  (`sudo dnf install epel-release`) — библиотека X-Apps лежит там.
+
+  ```bash
+  sudo dnf install ./fancontrol-gui-0.1.0-1.x86_64.rpm
+  ```
+
+- `fancontrol-gui-<версия>-1.opensuse.x86_64.rpm` — openSUSE Leap 15.6+ и
+  Tumbleweed:
+
+  ```bash
+  sudo zypper install --allow-unsigned-rpm ./fancontrol-gui-0.1.0-1.opensuse.x86_64.rpm
+  ```
+
+  Пакет не подписан, поэтому без этого параметра zypper спросит, продолжать
+  ли, — ответьте «да».
+
+- `fancontrol-gui-<версия>.tar.gz` — исходники для остальных дистрибутивов:
+  соберите их командой `./build.sh install` (см. ниже).
+- `SHA256SUMS` — контрольные суммы всех файлов (`sha256sum -c SHA256SUMS`).
+
+Каждый пакет собран на самой старой поддерживаемой системе своего семейства,
+поэтому работает и на всех более новых: `.deb` — на Ubuntu 22.04, `.rpm` для
+Fedora и RHEL — на Rocky Linux 9, `.rpm` для openSUSE — на Leap 15.6. Перед
+выпуском каждый пакет устанавливается в контейнеры Ubuntu 22.04, Ubuntu 24.04,
+Debian 12, Rocky Linux 9, Fedora и openSUSE Leap, и там гоняются автотесты.
+Только 64-битные системы x86.
+
+Если с пакетом что-то не так, приложите к сообщению вывод `dpkg -L
+fancontrol-gui` (или `rpm -ql fancontrol-gui`) и версию вашего дистрибутива.
+
 ## Требования
 
 - Linux Mint 21 и новее (Cinnamon, MATE или XFCE) или совместимый дистрибутив.
@@ -119,8 +162,31 @@ src/helper/fancontrol-helper.c  привилегированный помощн�
 po/fancontrol-gui.pot         список всех переводимых строк
 po/ru.po                      русский перевод
 data/                         значки, файл меню, политика polkit
+debian/                       пакет Debian (.deb)
+packaging/                    спецификация RPM и сценарий сборки релиза
+.github/workflows/            тесты и релизы на GitHub
 tests/                        автотесты
 ```
+
+## Выпуск новой версии
+
+1. Укажите новую версию в трёх местах: `VERSION` в `Makefile`, новая запись
+   наверху `debian/changelog` и `Version` вместе с `%changelog` в
+   `packaging/fancontrol-gui.spec`. Если они разошлись, `./build.sh test`
+   завершается ошибкой.
+2. Поставьте тег на коммит и отправьте:
+
+   ```bash
+   git tag v0.2.0 && git push && git push --tags
+   ```
+
+3. GitHub Actions соберёт пакеты, установит и проверит каждый из них в
+   контейнерах целевых систем и прикрепит к релизу — см.
+   `.github/workflows/release.yml`. Если какая-то проверка не прошла, релиз не
+   создаётся, а GitHub присылает письмо.
+
+Проверить упаковку локально до выпуска (нужен Docker): `./packaging/build-release.sh --test`.
+Файлы появятся в `dist/`.
 
 ## Запуск
 

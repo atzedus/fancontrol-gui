@@ -178,10 +178,14 @@ int main(int argc, char **argv)
 
     /* Панель подстраивается под список: короткий — маленький, без пустого места
      * (длинный проверен ниже, на сорока датчиках). GtkTreeView здесь сообщал
-     * высоту 0 — панель получала её случайно. */
+     * высоту 0 — панель получала её случайно. Порог относительный: высота
+     * строки зависит от шрифта и темы, в других дистрибутивах она другая. */
     set_search("edge");
-    CHECK(sensor_list_natural_height() < 80);
+    gint one_row = sensor_list_natural_height();
     set_search("");
+    gint two_rows = sensor_list_natural_height();
+    CHECK(two_rows > one_row);
+    CHECK(one_row < (two_rows - one_row) * 3);
 
     pick_sensor(1);                                                /* снова второй датчик */
 

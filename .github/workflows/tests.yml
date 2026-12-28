@@ -1,0 +1,23 @@
+# Тесты при каждом изменении в main и в запросах на слияние: та же сборка
+# и те же проверки пакетов, что и при выпуске релиза, только без публикации.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v7
+
+      - name: Собрать пакеты и проверить их в целевых системах
+        run: ./packaging/build-release.sh --test
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true

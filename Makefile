@@ -13,7 +13,7 @@
 #
 # Обычно проще пользоваться обёрткой: ./build.sh (см. README.ru.md).
 
-VERSION     := 1.1
+VERSION     := 0.1.0
 PREFIX      ?= /usr
 BINDIR      ?= $(PREFIX)/bin
 LIBEXECDIR  ?= $(PREFIX)/libexec
@@ -72,7 +72,9 @@ check-deps:
 $(BUILD)/fancontrol-gui: $(GUI_OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(GUI_OBJS) $(LDLIBS)
 
-$(BUILD)/%.o: $(SRC)/%.c $(HEADERS) | $(BUILD) check-deps
+# Объекты зависят и от Makefile: номер версии и пути задаются в нём, и после
+# их изменения всё должно пересобраться заново.
+$(BUILD)/%.o: $(SRC)/%.c $(HEADERS) Makefile | $(BUILD) check-deps
 	$(CC) $(WARNFLAGS) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(BUILD)/locale/%/LC_MESSAGES/$(GETTEXT_PACKAGE).mo: po/%.po
@@ -94,7 +96,7 @@ pot:
 
 # Помощник намеренно ни от чего не зависит, кроме libc: он работает от root.
 # Перевод его сообщений — из того же каталога, что и у интерфейса.
-$(BUILD)/fancontrol-helper: $(SRC)/helper/fancontrol-helper.c | $(BUILD)
+$(BUILD)/fancontrol-helper: $(SRC)/helper/fancontrol-helper.c Makefile | $(BUILD)
 	$(CC) $(WARNFLAGS) -DLOCALEDIR='"$(LOCALEDIR)"' $(CFLAGS) -o $@ $<
 
 $(BUILD):
@@ -117,8 +119,13 @@ install: all
 	@for l in $(LANGS); do \
 		install -Dm644 $(BUILD)/locale/$$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo \
 			$(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo; done
-	-update-desktop-database "$(DESTDIR)$(DATADIR)/applications" 2>/dev/null
-	-gtk-update-icon-cache -q -t -f "$(DESTDIR)$(DATADIR)/icons/hicolor" 2>/dev/null
+# Кэш пунктов меню и значков обновляется в самой системе. При установке в
+# чистый каталог (DESTDIR — так собираются пакеты) этого делать нельзя: иначе
+# в пакет попадёт пустой icon-theme.cache вместо системного.
+ifeq ($(strip $(DESTDIR)),)
+	-update-desktop-database "$(DATADIR)/applications" 2>/dev/null
+	-gtk-update-icon-cache -q -t -f "$(DATADIR)/icons/hicolor" 2>/dev/null
+endif
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/fancontrol-gui \

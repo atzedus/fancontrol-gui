@@ -1,0 +1,44 @@
+# Релиз fancontrol-gui.
+#
+# Запускается при отправке тега с номером версии:
+#     git tag v0.1.0 && git push --tags
+# На серверах GitHub в контейнерах Docker собираются пакеты (.deb, .rpm,
+# архив исходников), каждый пакет ставится в контейнеры целевых систем и
+# проверяется набором тестов, после чего всё прикрепляется к релизу.
+# Если какая-то из проверок не прошла, релиз не создаётся.
+#
+# Номер версии должен совпадать в Makefile (VERSION), debian/changelog
+# и packaging/fancontrol-gui.spec — иначе сборка останавливается с ошибкой.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Создать релиз и прикрепить к нему файлы.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v7
+
+      - name: Собрать пакеты и проверить их в целевых системах
+        run: ./packaging/build-release.sh --test
+
+      - name: Прикрепить пакеты к релизу
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "fancontrol-gui ${TAG#v}" \
+              --notes-file packaging/release-notes.md
+          fi
