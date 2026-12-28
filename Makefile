@@ -5,9 +5,11 @@
 #   sudo make install     установить в систему (PREFIX по умолчанию /usr)
 #   sudo make uninstall   удалить из системы
 #   make clean            удалить build/
+#   make pot              обновить po/fancontrol-gui.pot — список строк для перевода
+#                         (после изменения текстов в коде; затем msgmerge -U po/ru.po …)
 #
 # Зависимости (Linux Mint / Ubuntu):
-#   sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev
+#   sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev gettext
 #
 # Обычно проще пользоваться обёрткой: ./build.sh (см. README.ru.md).
 
@@ -16,7 +18,10 @@ PREFIX      ?= /usr
 BINDIR      ?= $(PREFIX)/bin
 LIBEXECDIR  ?= $(PREFIX)/libexec
 DATADIR     ?= $(PREFIX)/share
+LOCALEDIR   ?= $(DATADIR)/locale
 APP_ID      := org.fancontrol.gui
+# Домен перевода: share/locale/<язык>/LC_MESSAGES/<домен>.mo
+GETTEXT_PACKAGE := fancontrol-gui
 
 CC          ?= cc
 CFLAGS      ?= -O2
@@ -33,25 +38,35 @@ CPPFLAGS    += $(PKG_CFLAGS) \
                -DG_LOG_DOMAIN='"fancontrol"' \
                -DVERSION='"$(VERSION)"' \
                -DHELPER_INSTALL_PATH='"$(LIBEXECDIR)/fancontrol-helper"' \
-               -DDEV_ICON_DIR='"$(abspath data/icons/hicolor)"'
+               -DDEV_ICON_DIR='"$(abspath data/icons/hicolor)"' \
+               -DLOCALEDIR='"$(LOCALEDIR)"' \
+               -DDEV_LOCALE_DIR='"$(abspath $(BUILD))/locale"'
 LDLIBS      += $(PKG_LIBS) -lm
 
 BUILD     := build
 SRC       := src
 GUI_SRCS  := $(SRC)/main.c $(SRC)/settings_ui.c $(SRC)/hwmon.c $(SRC)/config.c $(SRC)/control.c \
-             $(SRC)/helper_client.c $(SRC)/autostart.c
+             $(SRC)/helper_client.c $(SRC)/autostart.c $(SRC)/i18n.c
 GUI_OBJS  := $(patsubst $(SRC)/%.c,$(BUILD)/%.o,$(GUI_SRCS))
 HEADERS   := $(wildcard $(SRC)/*.h)
 
-.PHONY: all check check-deps clean install uninstall
+# Переводы интерфейса: po/<язык>.po -> build/locale/<язык>/LC_MESSAGES/<домен>.mo
+LANGS     := $(patsubst po/%.po,%,$(wildcard po/*.po))
+MOFILES   := $(foreach l,$(LANGS),$(BUILD)/locale/$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo)
 
-all: $(BUILD)/fancontrol-gui $(BUILD)/fancontrol-helper
+.PHONY: all check check-deps clean install uninstall pot
+
+all: $(BUILD)/fancontrol-gui $(BUILD)/fancontrol-helper $(MOFILES)
 
 check-deps:
 	@$(PKG_CONFIG) --exists $(PKG_MODULES) 2>/dev/null || { \
 		echo "ОШИБКА: не найдены пакеты разработки для $(PKG_MODULES)."; \
 		echo "Установите их и повторите сборку:"; \
-		echo "    sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev"; \
+		echo "    sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev gettext"; \
+		exit 1; }
+	@command -v msgfmt >/dev/null 2>&1 || { \
+		echo "ОШИБКА: нет msgfmt — он нужен для сборки переводов (пакет gettext)."; \
+		echo "    sudo apt install gettext"; \
 		exit 1; }
 
 $(BUILD)/fancontrol-gui: $(GUI_OBJS)
@@ -60,9 +75,27 @@ $(BUILD)/fancontrol-gui: $(GUI_OBJS)
 $(BUILD)/%.o: $(SRC)/%.c $(HEADERS) | $(BUILD) check-deps
 	$(CC) $(WARNFLAGS) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
+$(BUILD)/locale/%/LC_MESSAGES/$(GETTEXT_PACKAGE).mo: po/%.po
+	mkdir -p $(dir $@)
+	msgfmt --check -o $@ $<
+
+# Список всех переводимых строк кода. После изменения текстов:
+#   make pot && msgmerge -U po/ru.po po/fancontrol-gui.pot
+pot:
+	xgettext --language=C --from-code=UTF-8 --no-location --foreign-user \
+	  --package-name=$(GETTEXT_PACKAGE) --package-version=$(VERSION) \
+	  --copyright-holder='Roman A. Grigorovich' \
+	  --msgid-bugs-address='https://github.com/atzedus/fancontrol-gui/issues' \
+	  --keyword=_ --keyword=_n:1,2 -o po/$(GETTEXT_PACKAGE).pot \
+	  $(filter-out $(SRC)/i18n.c,$(GUI_SRCS)) $(SRC)/helper/fancontrol-helper.c
+	sed -i -e '1s/.*/# Translation template for fancontrol-gui./' \
+	  -e 's/Copyright (C) YEAR/Copyright (C) '$$(date +%Y)'/' \
+	  -e '/^# FIRST AUTHOR /d' po/$(GETTEXT_PACKAGE).pot
+
 # Помощник намеренно ни от чего не зависит, кроме libc: он работает от root.
+# Перевод его сообщений — из того же каталога, что и у интерфейса.
 $(BUILD)/fancontrol-helper: $(SRC)/helper/fancontrol-helper.c | $(BUILD)
-	$(CC) $(WARNFLAGS) $(CFLAGS) -o $@ $<
+	$(CC) $(WARNFLAGS) -DLOCALEDIR='"$(LOCALEDIR)"' $(CFLAGS) -o $@ $<
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -81,6 +114,9 @@ install: all
 	install -Dm644 data/icons/hicolor/scalable/apps/$(APP_ID)-hot.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP_ID)-hot.svg
 	sed 's|@HELPER_PATH@|$(LIBEXECDIR)/fancontrol-helper|' data/$(APP_ID).policy.in > $(BUILD)/$(APP_ID).policy
 	install -Dm644 $(BUILD)/$(APP_ID).policy $(DESTDIR)$(DATADIR)/polkit-1/actions/$(APP_ID).policy
+	@for l in $(LANGS); do \
+		install -Dm644 $(BUILD)/locale/$$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo \
+			$(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo; done
 	-update-desktop-database "$(DESTDIR)$(DATADIR)/applications" 2>/dev/null
 	-gtk-update-icon-cache -q -t -f "$(DESTDIR)$(DATADIR)/icons/hicolor" 2>/dev/null
 
@@ -91,6 +127,8 @@ uninstall:
 	      $(DESTDIR)$(DATADIR)/polkit-1/actions/$(APP_ID).policy \
 	      $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP_ID).svg \
 	      $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP_ID)-hot.svg
+	@for l in $(LANGS); do \
+		rm -f $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(GETTEXT_PACKAGE).mo; done
 
 clean:
 	rm -rf $(BUILD)

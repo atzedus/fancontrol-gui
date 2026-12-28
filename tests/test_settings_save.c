@@ -11,6 +11,10 @@
  */
 #include "app.h"
 #include "control.h"
+#include "i18n.h"
+
+#include <libintl.h>
+#include <locale.h>
 
 #include <glib/gstdio.h> /* g_unlink, g_rmdir */
 
@@ -64,8 +68,46 @@ static void set_search(const gchar *text)
     gtk_entry_set_text(GTK_ENTRY(fc.sensor_search), text);
 }
 
+/* Язык интерфейса: без перевода показывается исходный английский текст, с
+ * русским переводом — русский, формы числа — по правилам русского языка.
+ * Русской локали в системе может не быть — тогда эта часть пропускается. */
+static void check_translations(void)
+{
+    gchar *saved = g_strdup(setlocale(LC_MESSAGES, NULL));
+
+    if (setlocale(LC_MESSAGES, "ru_RU.UTF-8") != NULL) {
+        CHECK(g_strcmp0(fc_gettext("Quit"), "Выход") == 0);
+        CHECK(g_strcmp0(fc_gettext("Fan Control"), "Управление вентиляторами") == 0);
+        CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 1), "%u вентилятор") == 0);
+        CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 3), "%u вентилятора") == 0);
+        CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 5), "%u вентиляторов") == 0);
+        CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 12), "%u вентиляторов") == 0); /* 11–14 — «ов» */
+    } else {
+        g_print("  ..  локаль ru_RU.UTF-8 не установлена — перевод проверен только частично\n");
+    }
+
+    setlocale(LC_MESSAGES, "C");
+    CHECK(g_strcmp0(fc_gettext("Quit"), "Quit") == 0);
+    CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 1), "%u fan") == 0);
+    CHECK(g_strcmp0(fc_ngettext("%u fan", "%u fans", 2), "%u fans") == 0);
+
+    setlocale(LC_MESSAGES, saved != NULL ? saved : "C");
+    g_free(saved);
+}
+
 int main(int argc, char **argv)
 {
+    /* Системного перевода в тесте нет (LOCALEDIR указывает в пустоту), поэтому
+     * на русской системе каталогом должен стать build/locale. */
+    fc_init_locale();
+    const gchar *system_lang = g_getenv("LANGUAGE") != NULL ? g_getenv("LANGUAGE")
+                           : g_getenv("LC_ALL") != NULL ? g_getenv("LC_ALL")
+                           : g_getenv("LC_MESSAGES") != NULL ? g_getenv("LC_MESSAGES") : g_getenv("LANG");
+    if (system_lang != NULL && g_str_has_prefix(system_lang, "ru"))
+        CHECK(g_strcmp0(bindtextdomain(FC_GETTEXT_PACKAGE, NULL), DEV_LOCALE_DIR) == 0);
+    /* Сам перевод проверяем из build/locale на любой системе. */
+    bindtextdomain(FC_GETTEXT_PACKAGE, DEV_LOCALE_DIR);
+    check_translations();
     gtk_init(&argc, &argv);
 
     hwmon_set_root(g_getenv("FANCONTROL_HWMON_ROOT"));
@@ -99,12 +141,14 @@ int main(int argc, char **argv)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fc.ramp_spin), 48);
     CHECK(fc.cfg->ramp_percent == 48);
     CHECK(config_ramp_temp(fc.cfg) == 67); /* 55 + 25 * 0.48 */
-    CHECK(strstr(gtk_label_get_text(GTK_LABEL(fc.ramp_label)), "до 67 °C") != NULL);
+    CHECK(strstr(gtk_label_get_text(GTK_LABEL(fc.ramp_label)),
+                 g_strdup_printf(_("%% of the range — minimum up to %d °C"), 67)) != NULL);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fc.min_spin), 60);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fc.max_spin), 85);
     CHECK(fc.cfg->ramp_percent == 48); /* само не изменилось */
     CHECK(config_ramp_temp(fc.cfg) == 72); /* 60 + 25 * 0.48 */
-    CHECK(strstr(gtk_label_get_text(GTK_LABEL(fc.ramp_label)), "до 72 °C") != NULL);
+    CHECK(strstr(gtk_label_get_text(GTK_LABEL(fc.ramp_label)),
+                 g_strdup_printf(_("%% of the range — minimum up to %d °C"), 72)) != NULL);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fc.min_spin), 55);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fc.max_spin), 80);
     CHECK(config_ramp_temp(fc.cfg) == 67);
@@ -316,9 +360,11 @@ int main(int argc, char **argv)
     gint keep_pos = -1, quit_pos = -1, pos = 0;
     for (GList *l = items; l != NULL; l = l->next, pos++) {
         const gchar *label = gtk_menu_item_get_label(GTK_MENU_ITEM(l->data));
-        if (g_strcmp0(label, "Выйти, зафиксировав обороты") == 0)
+        /* Названия сравниваем через тот же перевод, что и меню, — тест не
+         * зависит от языка системы. */
+        if (g_strcmp0(label, _("Quit, keeping fan speeds")) == 0)
             keep_pos = pos;
-        if (g_strcmp0(label, "Выход") == 0)
+        if (g_strcmp0(label, _("Quit")) == 0)
             quit_pos = pos;
     }
     g_list_free(items);

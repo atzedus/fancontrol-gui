@@ -39,9 +39,11 @@ enum {
 gchar   *helper_locate(void);
 
 /* Запускает помощника и ждёт ответа на PING (асинхронно — диалог pkexec может
- * занимать сколько угодно времени). sys_root передаётся только в тестах. */
+ * занимать сколько угодно времени). sys_root (поддельное sysfs) и locale_dir
+ * (каталог переводов) передаются только без pkexec: в тестах и при запуске
+ * без установки. */
 void     helper_start_async(const gchar *path, gboolean via_pkexec, const gchar *sys_root,
-                            HelperReadyFunc ready, gpointer user_data);
+                            const gchar *locale_dir, HelperReadyFunc ready, gpointer user_data);
 
 void     helper_set_on_dead(Helper *h, HelperDeadFunc dead, gpointer user_data);
 gboolean helper_is_alive(const Helper *h);

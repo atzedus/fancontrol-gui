@@ -22,8 +22,8 @@
  */
 #include "app.h"
 #include "control.h"
+#include "i18n.h"
 
-#include <locale.h>
 #include <stdarg.h>
 #include <unistd.h>
 
@@ -45,14 +45,6 @@ static gboolean opt_hidden = FALSE;
 static gboolean opt_dry_run = FALSE;
 static gboolean opt_version = FALSE;
 static gchar   *opt_screenshot = NULL;
-
-static const GOptionEntry options[] = {
-    { "hidden",     0, 0,                     G_OPTION_ARG_NONE,     &opt_hidden,     "Не показывать окно при запуске — только значок в трее", NULL },
-    { "dry-run",    0, 0,                     G_OPTION_ARG_NONE,     &opt_dry_run,    "Только показывать значения, не управляя вентиляторами", NULL },
-    { "version",   'V', 0,                     G_OPTION_ARG_NONE,     &opt_version,    "Вывести версию и выйти", NULL },
-    { "screenshot", 0,  G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME, &opt_screenshot, "Сохранить окно настроек в PNG и выйти (для разработки)", "ФАЙЛ" },
-    { NULL }
-};
 
 /* ---------- вперед ---------- */
 
@@ -83,7 +75,7 @@ void app_set_status(App *a, const gchar *fmt, ...)
     }
     g_free(a->status_text);
     a->status_text = text;
-    g_debug("статус: %s", text);
+    g_debug(_("status: %s"), text);
     if (a->status_label != NULL)
         gtk_label_set_text(GTK_LABEL(a->status_label), text);
 }
@@ -203,10 +195,10 @@ static void app_quit_keep(App *a)
     app_stop_tick();  /* больше ничего не записываем — фиксируем то, что есть */
     a->controlling = FALSE;
     if (helper_keep(h)) {
-        g_debug("выход: вентиляторы остаются на текущих оборотах");
-        app_notify(a, "Обороты вентиляторов зафиксированы",
-                   "Программа завершена и больше не следит за температурой. "
-                   "Запустите программу, чтобы вернуть регулирование.");
+        g_debug("%s", _("exit: the fans stay at their current speeds"));
+        app_notify(a, _("Fan speeds fixed"),
+                   _("The program has exited and no longer watches the temperature. Start the program again to "
+                      "restore control."));
     }
     g_application_quit(G_APPLICATION(a->app));
 }
@@ -222,17 +214,15 @@ static void app_quit_keep(App *a)
 static GtkWidget *keep_confirm_dialog_new(void)
 {
     GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(fc.window), GTK_DIALOG_DESTROY_WITH_PARENT,
-                                               GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
-                                               "Выйти, зафиксировать обороты вентиляторов?");
-    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog),
-        "После выхода программы вентиляторы останутся на тех оборотах, которые "
-        "установлены сейчас, и перестанут следить за температурой: при нагреве "
-        "они не ускорятся.\n"
-        "Регулирование вернётся, когда вы снова запустите программу.");
-    gtk_dialog_add_button(GTK_DIALOG(dialog), "Отмена", GTK_RESPONSE_CANCEL);
-    gtk_dialog_add_button(GTK_DIALOG(dialog), "Выйти, зафиксировав", GTK_RESPONSE_OK);
+                                               GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE, "%s",
+                                               _("Quit and keep the fan speeds?"));
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s",
+        _("After the program quits, the fans stay at the speeds set right now and stop following the temperature: "
+           "they do not speed up when it gets hotter.\nControl returns the next time you start the program."));
+    gtk_dialog_add_button(GTK_DIALOG(dialog), _("Cancel"), GTK_RESPONSE_CANCEL);
+    gtk_dialog_add_button(GTK_DIALOG(dialog), _("Quit, keeping speeds"), GTK_RESPONSE_OK);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
-    gtk_window_set_title(GTK_WINDOW(dialog), "Управление вентиляторами");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Fan Control"));
     return dialog;
 }
 
@@ -251,8 +241,8 @@ static void on_tray_quit_keep_activate(GtkMenuItem *item, gpointer user_data)
  * классический системный лоток или ничего. Полезно видеть в журнале. */
 static void on_icon_state_changed(XAppStatusIcon *icon, XAppStatusIconState state, gpointer user_data)
 {
-    const gchar *names[] = { "нативный X-Apps (аплет панели)", "классический системный лоток", "нет поддержки" };
-    g_debug("значок в трее: %s", names[CLAMP((gint)state, 0, 2)]);
+    const gchar *names[] = { _("native X-Apps (panel applet)"), _("classic system tray"), _("no support") };
+    g_debug(_("tray icon: %s"), names[CLAMP((gint)state, 0, 2)]);
 }
 
 void build_indicator(void)
@@ -261,27 +251,27 @@ void build_indicator(void)
     fc.icon_hot = icon_lookup(ICON_NAME_HOT, ICON_NAME_HOT ".svg");
 
     fc.menu = gtk_menu_new();
-    fc.temp_item = gtk_menu_item_new_with_label("Температура: —");
+    fc.temp_item = gtk_menu_item_new_with_label(_("Temperature: —"));
     gtk_widget_set_sensitive(fc.temp_item, FALSE);
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), fc.temp_item);
 
     /* Пункты вентиляторов вставляются сюда (rebuild_fan_items). */
 
-    fc.control_item = gtk_check_menu_item_new_with_label("Управлять вентиляторами");
+    fc.control_item = gtk_check_menu_item_new_with_label(_("Control the fans"));
     g_signal_connect(fc.control_item, "activate", G_CALLBACK(on_tray_control_activate), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), fc.control_item);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), gtk_separator_menu_item_new());
-    GtkWidget *item = gtk_menu_item_new_with_label("Настройки…");
+    GtkWidget *item = gtk_menu_item_new_with_label(_("Settings…"));
     g_signal_connect(item, "activate", G_CALLBACK(on_tray_settings_activate), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), item);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), gtk_separator_menu_item_new());
-    fc.keep_item = gtk_menu_item_new_with_label("Выйти, зафиксировав обороты");
+    fc.keep_item = gtk_menu_item_new_with_label(_("Quit, keeping fan speeds"));
     g_signal_connect(fc.keep_item, "activate", G_CALLBACK(on_tray_quit_keep_activate), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), fc.keep_item);
 
-    item = gtk_menu_item_new_with_label("Выход");
+    item = gtk_menu_item_new_with_label(_("Quit"));
     g_signal_connect(item, "activate", G_CALLBACK(on_tray_quit_activate), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(fc.menu), item);
 
@@ -295,7 +285,7 @@ void build_indicator(void)
     xapp_status_icon_set_name(fc.indicator, "fancontrol-gui");
     xapp_status_icon_set_icon_name(fc.indicator, fc.icon_name);
     fc.icon_cur = g_strdup(fc.icon_name);
-    xapp_status_icon_set_tooltip_text(fc.indicator, "Управление вентиляторами");
+    xapp_status_icon_set_tooltip_text(fc.indicator, _("Fan Control"));
     /* Щелчок по значку открывает это меню. */
     xapp_status_icon_set_primary_menu(fc.indicator, GTK_MENU(fc.menu));
     g_signal_connect(fc.indicator, "state-changed", G_CALLBACK(on_icon_state_changed), NULL);
@@ -353,9 +343,9 @@ static void update_indicator(App *a)
         }
 
         gchar *title = hwmon_temp_title(a->sensor_dev, a->sensor);
-        gchar *tooltip = g_strdup_printf("Управление вентиляторами — %d °C\n%s\nДиапазон: %d–%d °C%s",
+        gchar *tooltip = g_strdup_printf(_("Fan Control — %d °C\n%s\nRange: %d–%d °C%s"),
                                          a->cur_temp, title, a->cfg->min_temp, a->cfg->max_temp,
-                                         a->paused ? "\nПриостановлено" : "");
+                                         a->paused ? _("\nPaused") : "");
         if (g_strcmp0(tooltip, a->title_cur) != 0) {
             /* Аплет панели интерпретирует подсказку как Pango-разметку — экранируем. */
             gchar *escaped = g_markup_escape_text(tooltip, -1);
@@ -367,20 +357,20 @@ static void update_indicator(App *a)
             g_free(tooltip);
         }
 
-        gchar *text = g_strdup_printf("Температура: %d °C   (%s)", a->cur_temp, title);
+        gchar *text = g_strdup_printf(_("Temperature: %d °C   (%s)"), a->cur_temp, title);
         g_free(title);
         gtk_menu_item_set_label(GTK_MENU_ITEM(a->temp_item), text);
         g_free(text);
     } else {
         xapp_status_icon_set_label(a->indicator, "");
-        gtk_menu_item_set_label(GTK_MENU_ITEM(a->temp_item), "Температура: нет данных");
+        gtk_menu_item_set_label(GTK_MENU_ITEM(a->temp_item), _("Temperature: no data"));
     }
 
     for (guint i = 0; i < a->fans_ui->len; i++) {
         FanUi *fu = a->fans_ui->pdata[i];
         gint rpm;
         gchar *text = hwmon_read_fan_rpm(fu->fan, &rpm)
-                           ? g_strdup_printf("%s: %d об/мин", fu->fan->label, rpm)
+                           ? g_strdup_printf(_("%s: %d rpm"), fu->fan->label, rpm)
                            : g_strdup_printf("%s: —", fu->fan->label);
         if (fu->menu_item != NULL)
             gtk_menu_item_set_label(GTK_MENU_ITEM(fu->menu_item), text);
@@ -418,7 +408,7 @@ static void set_control_mode(App *a, gboolean manual)
 
     GError *error = NULL;
     if (!helper_set_mode(a->helper, manual, &error)) {
-        app_set_status(a, "Не удалось переключить режим вентиляторов: %s", error->message);
+        app_set_status(a, _("Could not switch the fan mode: %s"), error->message);
         g_error_free(error);
         a->controlling = FALSE;
         return;
@@ -450,19 +440,19 @@ static gboolean on_tick(gpointer user_data)
         if (a->paused) {
             if (a->controlling)
                 set_control_mode(a, FALSE);
-            app_set_status(a, "Управление приостановлено — вентиляторы под управлением системы");
+            app_set_status(a, "%s", _("Control paused — the fans are managed by the system"));
         } else if (a->lost_ticks > LOST_TICKS_LIMIT) {
             if (a->controlling)
                 set_control_mode(a, FALSE);
-            app_set_status(a, "Датчик температуры недоступен — вентиляторы под управлением системы");
+            app_set_status(a, "%s", _("Temperature sensor unavailable — the fans are managed by the system"));
         } else {
             if (!a->controlling)
                 set_control_mode(a, TRUE);
             if (a->controlling) {
                 gchar *title = hwmon_temp_title(a->sensor_dev, a->sensor);
-                app_set_status(a, "Управление включено: %s — %d °C, минимум до %d °C, максимум при %d °C%s",
+                app_set_status(a, _("Control on: %s — %d °C, minimum up to %d °C, maximum at %d °C%s"),
                                title, a->cur_temp, config_ramp_temp(a->cfg), a->cfg->max_temp,
-                               a->dry_run ? " (демо-режим, без записи)" : "");
+                               a->dry_run ? _(" (demo mode, nothing is written)") : "");
                 g_free(title);
 
                 /*
@@ -497,7 +487,8 @@ static gboolean on_tick(gpointer user_data)
                     gint written = target;
                     GError *error = NULL;
                     if (!helper_set_fan(a->helper, f->name, target, &written, &error)) {
-                        app_set_status(a, "Не удалось задать обороты %s: %s — вентиляторы возвращены системе",
+                        app_set_status(a, _("Could not set the speed of %s: %s — the fans have been returned to "
+                                             "system control"),
                                        f->label, error->message);
                         g_error_free(error);
                         set_control_mode(a, FALSE);
@@ -546,15 +537,14 @@ static void app_start_control(void)
     fc.controlling = FALSE;
 
     if (fc.sensor == NULL || fc.fan_dev == NULL || fc.fans_ui->len == 0) {
-        app_set_status(&fc, "Не найдены датчик температуры или вентиляторы с fanN_output. "
-                            "Проверьте настройки.");
+        app_set_status(&fc, "%s", _("No temperature sensor or fans with fanN_output found. Check the settings."));
         update_indicator(&fc);
         settings_update_live(&fc);
         return;
     }
 
     if (fc.dry_run) {
-        app_set_status(&fc, "Демо-режим (--dry-run): значения только отображаются, вентиляторы не управляются.");
+        app_set_status(&fc, "%s", _("Demo mode (--dry-run): values are only displayed, the fans are not controlled."));
         app_start_tick();
         return;
     }
@@ -570,7 +560,8 @@ static void app_start_control(void)
 
     gchar *path = helper_locate();
     if (path == NULL) {
-        app_set_status(&fc, "Помощник fancontrol-helper не найден. Установите программу: sudo ./build.sh install");
+        app_set_status(&fc, "%s", _("The helper fancontrol-helper was not found. Install the program: sudo "
+                                     "./build.sh install"));
         if (!fc.start_hidden)
             app_show_window(&fc);
         app_set_control_widgets(&fc);
@@ -582,11 +573,13 @@ static void app_start_control(void)
      * умолчанию разрешает локальному пользователю запуск без пароля. */
     gboolean via_pkexec = geteuid() != 0 && !hwmon_fan_writable(((FanUi *)fc.fans_ui->pdata[0])->fan);
     fc.helper_starting = TRUE;
-    app_set_status(&fc, via_pkexec ? "Получение прав на управление вентиляторами…"
-                                   : "Запуск помощника…");
+    app_set_status(&fc, "%s", via_pkexec ? _("Getting permission to control the fans…")
+                                         : _("Starting the helper…"));
     app_set_control_widgets(&fc);
+    /* Без установки помощник берёт перевод из build/locale (см. i18n.c). */
+    const gchar *dev_locale_dir = g_file_test(DEV_LOCALE_DIR, G_FILE_TEST_IS_DIR) ? DEV_LOCALE_DIR : NULL;
     helper_start_async(path, via_pkexec, via_pkexec ? NULL : g_getenv("FANCONTROL_HWMON_ROOT"),
-                       on_helper_ready, NULL);
+                       via_pkexec ? NULL : dev_locale_dir, on_helper_ready, NULL);
     g_free(path);
 }
 
@@ -603,9 +596,8 @@ static void on_helper_ready(Helper *h, GError *error, gpointer user_data)
     fc.helper_starting = FALSE;
 
     if (error != NULL) {
-        g_debug("помощник не запущен: %s", error->message);
-        app_set_status(&fc, "Не удалось получить права на управление вентиляторами: %s. "
-                            "Нажмите «Повторить подключение».", error->message);
+        g_debug(_("helper not started: %s"), error->message);
+        app_set_status(&fc, _("Could not get permission to control the fans: %s. Press “Retry connection”."), error->message);
         app_set_control_widgets(&fc);
         if (fc.start_hidden) {
             /* Автозапуск: окно не раскрываем. Если права просто не дали —
@@ -613,13 +605,13 @@ static void on_helper_ready(Helper *h, GError *error, gpointer user_data)
             gboolean not_authorized = error->code == FC_HELPER_ERR_NOT_AUTHORIZED;
             if (!not_authorized && fc.helper_retries < HELPER_START_RETRIES) {
                 fc.helper_retries++;
-                g_debug("повтор запуска помощника через %d с (попытка %d)",
+                g_debug(_("retrying the helper in %d s (attempt %d)"),
                         HELPER_RETRY_SECONDS, fc.helper_retries);
                 fc.helper_retry_id = g_timeout_add_seconds(HELPER_RETRY_SECONDS, on_helper_retry, NULL);
             } else {
-                gchar *body = g_strdup_printf("%s\nОткройте значок в трее → «Настройки» → «Повторить подключение».",
+                gchar *body = g_strdup_printf(_("%s\nOpen the tray icon → “Settings” → “Retry connection”."),
                                               error->message);
-                app_notify(&fc, "Управление вентиляторами не запущено", body);
+                app_notify(&fc, _("Fan control has not started"), body);
                 g_free(body);
             }
         } else {
@@ -640,7 +632,7 @@ static void on_helper_ready(Helper *h, GError *error, gpointer user_data)
         gint min = 0, max = 0;
         GError *err = NULL;
         if (!helper_add_fan(h, fu->fan->dir, fu->fan->name, &min, &max, &err)) {
-            app_set_status(&fc, "Не удалось зарегистрировать вентилятор %s: %s", fu->fan->label, err->message);
+            app_set_status(&fc, _("Could not register fan %s: %s"), fu->fan->label, err->message);
             g_error_free(err);
             fc.helper = NULL;
             helper_quit(h);
@@ -651,7 +643,7 @@ static void on_helper_ready(Helper *h, GError *error, gpointer user_data)
         fu->fan->max = max;
     }
 
-    g_debug("помощник запущен, вентиляторов: %u", fc.fans_ui->len);
+    g_debug(_("helper started, fans: %u"), fc.fans_ui->len);
     app_start_tick();
 }
 
@@ -660,8 +652,8 @@ static void on_helper_dead(Helper *h, gpointer user_data)
     if (fc.helper == h)
         fc.helper = NULL;
     fc.controlling = FALSE;
-    app_set_status(&fc, "Связь с помощником потеряна. Если вентиляторы не вернулись к системному "
-                        "управлению, нажмите «Повторить подключение».");
+    app_set_status(&fc, "%s", _("Lost contact with the helper. If the fans did not return to system control, press "
+                                 "“Retry connection”."));
     app_set_control_widgets(&fc);
     update_indicator(&fc);
 }
@@ -759,7 +751,7 @@ static gboolean on_save_timeout(gpointer user_data)
     fc.save_id = 0;
     GError *error = NULL;
     if (!config_save(fc.cfg, &error)) {
-        g_warning("Не удалось сохранить настройки: %s", error->message);
+        g_warning(_("Could not save the settings: %s"), error->message);
         g_error_free(error);
     }
     return G_SOURCE_REMOVE;
@@ -779,9 +771,8 @@ static gboolean on_window_delete(GtkWidget *widget, GdkEvent *event, gpointer us
     gtk_widget_hide(widget);
     if (!fc.tray_hint_shown) {
         fc.tray_hint_shown = TRUE;
-        app_notify(&fc, "Программа свернута в трей",
-                   "Управление вентиляторами продолжает работать. Чтобы завершить его, "
-                   "выберите «Выход» в меню значка.");
+        app_notify(&fc, _("The program is hidden in the tray"),
+                   _("Fan control keeps running. To stop it, choose “Quit” in the tray icon menu."));
     }
     return TRUE;
 }
@@ -789,7 +780,7 @@ static gboolean on_window_delete(GtkWidget *widget, GdkEvent *event, gpointer us
 static void build_window(void)
 {
     fc.window = gtk_application_window_new(fc.app);
-    gtk_window_set_title(GTK_WINDOW(fc.window), "Управление вентиляторами");
+    gtk_window_set_title(GTK_WINDOW(fc.window), _("Fan Control"));
     gtk_window_set_icon_name(GTK_WINDOW(fc.window), ICON_NAME);
     gtk_window_set_default_size(GTK_WINDOW(fc.window), 720, -1);
     g_signal_connect(fc.window, "delete-event", G_CALLBACK(on_window_delete), NULL);
@@ -848,7 +839,7 @@ static void on_startup(GtkApplication *gtkapp, gpointer user_data)
     if (!g_file_test(config_path(), G_FILE_TEST_EXISTS))
         config_save(fc.cfg, NULL);
     fc.devs = hwmon_scan();
-    g_debug("найдено устройств hwmon: %u", fc.devs->len);
+    g_debug(_("hwmon devices found: %u"), fc.devs->len);
 
     build_indicator();
     app_resolve_devices();
@@ -886,7 +877,7 @@ static void on_shutdown(GApplication *gapp, gpointer user_data)
 
     /* Главное: вернуть вентиляторы системе. Помощник делает это и сам при EOF. */
     if (fc.helper != NULL) {
-        g_debug("выход: возвращаем вентиляторы системе");
+        g_debug("%s", _("exit: returning the fans to system control"));
         helper_quit(fc.helper);
         fc.helper = NULL;
     }
@@ -906,9 +897,9 @@ static gboolean on_shot_save(gpointer user_data)
     if (pixbuf != NULL)
         g_object_unref(pixbuf);
     if (ok)
-        g_print("Скриншот сохранён: %s\n", shot_file);
+        g_print(_("Screenshot saved: %s\n"), shot_file);
     else
-        g_printerr("Не удалось сохранить %s: %s\n", shot_file, error != NULL ? error->message : "?");
+        g_printerr(_("Could not save %s: %s\n"), shot_file, error != NULL ? error->message : "?");
     g_clear_error(&error);
     gtk_main_quit();
     return G_SOURCE_REMOVE;
@@ -917,7 +908,7 @@ static gboolean on_shot_save(gpointer user_data)
 static gint render_screenshot(const gchar *file)
 {
     if (!gtk_init_check(NULL, NULL)) {
-        g_printerr("Нет доступа к экрану\n");
+        g_printerr("%s", _("No access to the display\n"));
         return 1;
     }
     shot_file = g_strdup(file);
@@ -936,7 +927,7 @@ static gint render_screenshot(const gchar *file)
     gtk_container_add(GTK_CONTAINER(off), settings_pane_new(&fc));
     settings_sync(&fc);
     settings_rebuild_fans(&fc);
-    app_set_status(&fc, "Управление включено (демо-режим для скриншота)");
+    app_set_status(&fc, "%s", _("Control on (demo mode for the screenshot)"));
     settings_update_live(&fc);
     gtk_widget_show_all(off);
     g_timeout_add(800, on_shot_save, off);
@@ -959,7 +950,7 @@ static gint on_local_options(GApplication *gapp, GVariantDict *options_dict, gpo
 
 int main(int argc, char **argv)
 {
-    setlocale(LC_ALL, "");
+    fc_init_locale();
 
     /* Только для автотестов: поддельное дерево вместо /sys. */
     const gchar *root = g_getenv("FANCONTROL_HWMON_ROOT");
@@ -974,6 +965,19 @@ int main(int argc, char **argv)
     GApplicationFlags app_flags = G_APPLICATION_FLAGS_NONE;
 #endif
     GtkApplication *gtkapp = gtk_application_new(FC_APP_ID, app_flags);
+    /* Описания параметров зависят от языка, поэтому таблица заполняется при запуске. */
+    GOptionEntry options[] = {
+    { "hidden",     0, 0,                     G_OPTION_ARG_NONE,     &opt_hidden,     _("Do not show the window at "
+                                                                                         "startup — tray icon only"), NULL },
+    { "dry-run",    0, 0,                     G_OPTION_ARG_NONE,     &opt_dry_run,    _("Only show values, do not "
+                                                                                         "control the fans"), NULL },
+    { "version",   'V', 0,                     G_OPTION_ARG_NONE,     &opt_version,    _("Print the version and "
+                                                                                          "exit"), NULL },
+    { "screenshot", 0,  G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME, &opt_screenshot, _("Save the settings window "
+                                                                                         "as PNG and exit (for "
+                                                                                         "development)"), _("FILE") },
+    { NULL }
+};
     g_application_add_main_option_entries(G_APPLICATION(gtkapp), options);
     g_signal_connect(gtkapp, "startup", G_CALLBACK(on_startup), NULL);
     g_signal_connect(gtkapp, "activate", G_CALLBACK(on_activate), NULL);

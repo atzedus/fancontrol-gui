@@ -1,4 +1,5 @@
 #include "helper_client.h"
+#include "i18n.h"
 
 #include <errno.h>
 #include <glib-unix.h>
@@ -82,7 +83,7 @@ static gboolean write_all(gint fd, const gchar *data, gsize len, GError **error)
             if (errno == EINTR)
                 continue;
             g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_IO,
-                        "ошибка записи помощнику: %s", g_strerror(errno));
+                        _("error writing to the helper: %s"), g_strerror(errno));
             return FALSE;
         }
         data += n;
@@ -108,12 +109,12 @@ static gboolean read_line(Helper *h, gint timeout_ms, gchar **line, GError **err
             if (errno == EINTR)
                 continue;
             g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_IO,
-                        "ошибка чтения от помощника: %s", g_strerror(errno));
+                        _("error reading from the helper: %s"), g_strerror(errno));
             return FALSE;
         }
         if (r == 0) {
             g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_IO,
-                        "помощник не отвечает %d мс", timeout_ms);
+                        _("the helper has not answered for %d ms"), timeout_ms);
             return FALSE;
         }
 
@@ -123,12 +124,12 @@ static gboolean read_line(Helper *h, gint timeout_ms, gchar **line, GError **err
             if (errno == EINTR)
                 continue;
             g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_IO,
-                        "ошибка чтения от помощника: %s", g_strerror(errno));
+                        _("error reading from the helper: %s"), g_strerror(errno));
             return FALSE;
         }
         if (n == 0) {
-            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_DEAD,
-                        "помощник завершил работу");
+            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_DEAD, "%s",
+                        _("the helper has exited"));
             return FALSE;
         }
         g_string_append_len(h->buf, tmp, n);
@@ -140,21 +141,22 @@ static void set_exit_error(GError **error, gint status, gboolean via_pkexec)
     if (WIFEXITED(status)) {
         gint code = WEXITSTATUS(status);
         if (via_pkexec && code == 126) {
-            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_NOT_AUTHORIZED,
-                        "Помощник не запущен: доступ не предоставлён — диалог авторизации отменён или отклонён");
+            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_NOT_AUTHORIZED, "%s",
+                        _("Helper not started: access not granted — the authorization dialog was cancelled or "
+                           "declined"));
         } else if (via_pkexec && code == 127) {
-            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_NOT_AUTHORIZED,
-                        "Помощник не запущен: не удалось выполнить pkexec или fancontrol-helper");
+            g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_NOT_AUTHORIZED, "%s",
+                        _("Helper not started: could not run pkexec or fancontrol-helper"));
         } else {
             g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_START,
-                        "Помощник завершился с кодом %d, не ответив на запрос", code);
+                        _("The helper exited with code %d without answering the request"), code);
         }
     } else if (WIFSIGNALED(status)) {
         g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_START,
-                    "Помощник завершён сигналом %d, не ответив на запрос", WTERMSIG(status));
+                    _("The helper was terminated by signal %d without answering the request"), WTERMSIG(status));
     } else {
-        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_START,
-                    "Помощник завершился, не ответив на запрос");
+        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_START, "%s",
+                    _("The helper exited without answering the request"));
     }
 }
 
@@ -239,7 +241,7 @@ static gboolean on_ready_io(gint fd, GIOCondition cond, gpointer user_data)
     /* Жив, но отвечает нечто странное — считаем это ошибкой запуска. */
     GError *error = NULL;
     g_set_error(&error, FC_HELPER_ERROR, FC_HELPER_ERR_REPLY,
-                "Помощник ответил на PING: %s", line);
+                _("The helper answered PING with: %s"), line);
     g_free(line);
     if (cb != NULL)
         cb(NULL, error, ud);
@@ -250,7 +252,7 @@ static gboolean on_ready_io(gint fd, GIOCondition cond, gpointer user_data)
 }
 
 void helper_start_async(const gchar *path, gboolean via_pkexec, const gchar *sys_root,
-                        HelperReadyFunc ready, gpointer user_data)
+                        const gchar *locale_dir, HelperReadyFunc ready, gpointer user_data)
 {
     GPtrArray *argv = g_ptr_array_new();
     /* Полный путь к pkexec: при автозапуске PATH может быть коротким. */
@@ -261,6 +263,10 @@ void helper_start_async(const gchar *path, gboolean via_pkexec, const gchar *sys
     if (sys_root != NULL && *sys_root != '\0') {
         g_ptr_array_add(argv, (gpointer) "--sys-root");
         g_ptr_array_add(argv, (gpointer) sys_root);
+    }
+    if (locale_dir != NULL && *locale_dir != '\0' && !via_pkexec) {
+        g_ptr_array_add(argv, (gpointer) "--locale-dir");
+        g_ptr_array_add(argv, (gpointer) locale_dir);
     }
     g_ptr_array_add(argv, NULL);
 
@@ -313,7 +319,7 @@ void helper_set_on_dead(Helper *h, HelperDeadFunc dead, gpointer user_data)
 static gboolean helper_request(Helper *h, const gchar *line, gchar **reply, GError **error)
 {
     if (h == NULL || !h->alive || !h->ready) {
-        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_DEAD, "помощник не запущен");
+        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_DEAD, "%s", _("the helper is not running"));
         return FALSE;
     }
 
@@ -329,7 +335,7 @@ static gboolean helper_request(Helper *h, const gchar *line, gchar **reply, GErr
         return FALSE;
 
     if (!g_str_has_prefix(rep, "OK")) {
-        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_REPLY, "помощник: %s",
+        g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_REPLY, _("helper: %s"),
                     g_str_has_prefix(rep, "ERR ") ? rep + 4 : rep);
         g_free(rep);
         return FALSE;
@@ -359,7 +365,7 @@ gboolean helper_add_fan(Helper *h, const gchar *dir, const gchar *fan, gint *min
             *max = mx;
     } else {
         g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_REPLY,
-                    "неожиданный ответ помощника: %s", rep);
+                    _("unexpected reply from the helper: %s"), rep);
     }
     g_free(rep);
     return ok;
@@ -386,7 +392,7 @@ gboolean helper_set_fan(Helper *h, const gchar *fan, gint rpm, gint *written, GE
             *written = value;
     } else {
         g_set_error(error, FC_HELPER_ERROR, FC_HELPER_ERR_REPLY,
-                    "неожиданный ответ помощника: %s", rep);
+                    _("unexpected reply from the helper: %s"), rep);
     }
     g_free(rep);
     return ok;

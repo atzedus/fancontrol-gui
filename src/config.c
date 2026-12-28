@@ -1,4 +1,5 @@
 #include "config.h"
+#include "i18n.h"
 
 #include <errno.h>
 #include <glib/gstdio.h>
@@ -152,7 +153,8 @@ void config_free(Config *cfg)
 gboolean config_save(Config *cfg, GError **error)
 {
     GKeyFile *kf = g_key_file_new();
-    g_key_file_set_comment(kf, NULL, NULL, "fancontrol-gui: настройки управления вентиляторами. Файл редактируется самой программой.", NULL);
+    g_key_file_set_comment(kf, NULL, NULL, _("fancontrol-gui: fan control settings. This file is managed by the "
+                                              "program."), NULL);
 
     g_key_file_set_string(kf, GROUP_CONTROL, "Sensor", cfg->sensor_id ? cfg->sensor_id : "");
     g_key_file_set_integer(kf, GROUP_CONTROL, "SensorIndex", cfg->sensor_index);
@@ -187,7 +189,7 @@ gboolean config_save(Config *cfg, GError **error)
     gboolean ok = g_file_set_contents(tmp, data, -1, error);
     if (ok && g_rename(tmp, path) != 0) {
         g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(errno),
-                    "Не удалось сохранить %s: %s", path, g_strerror(errno));
+                    _("Could not save %s: %s"), path, g_strerror(errno));
         ok = FALSE;
         g_unlink(tmp);
     }

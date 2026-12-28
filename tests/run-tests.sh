@@ -57,8 +57,24 @@ echo "== 1. Расчёт оборотов =="
 echo "== 1b. Автозапуск при входе =="
 mkdir -p "$TMP/xdg-test"
 "$CC" -std=gnu11 -Wall -O2 -I"$ROOT/src" -o "$TMP/test_autostart" \
-    "$ROOT/tests/test_autostart.c" "$ROOT/src/autostart.c" $(pkg-config --cflags --libs glib-2.0 gio-2.0 gio-unix-2.0)
+    "$ROOT/tests/test_autostart.c" "$ROOT/src/autostart.c" "$ROOT/src/i18n.c" \
+    -DLOCALEDIR='"/nonexistent/locale"' -DDEV_LOCALE_DIR='"/nonexistent/locale"' \
+    $(pkg-config --cflags --libs glib-2.0 gio-2.0 gio-unix-2.0)
 XDG_CONFIG_HOME="$TMP/xdg-test" "$TMP/test_autostart" || FAILED=$((FAILED + 1))
+
+echo "== 1d. Перевод интерфейса =="
+# Английский — язык исходников и запасной; русский перевод должен покрывать
+# все строки кода и не ломать форматы (%s, %d).
+msgfmt --check --check-format -o /dev/null "$ROOT/po/ru.po" 2>"$TMP/msgfmt.log" \
+    && pass "po/ru.po: синтаксис и строки формата в порядке" \
+    || { fail "po/ru.po не проходит проверку msgfmt"; cat "$TMP/msgfmt.log"; }
+msgcmp "$ROOT/po/ru.po" "$ROOT/po/fancontrol-gui.pot" 2>"$TMP/msgcmp.log" \
+    && pass "перевод соответствует шаблону" || { fail "po/ru.po и шаблон расходятся"; cat "$TMP/msgcmp.log"; }
+xgettext --language=C --from-code=UTF-8 --no-location --keyword=_ --keyword=_n:1,2 -o "$TMP/fresh.pot" \
+    "$ROOT"/src/*.c "$ROOT"/src/helper/*.c
+msgcmp --use-untranslated "$ROOT/po/ru.po" "$TMP/fresh.pot" 2>"$TMP/msgcmp2.log" \
+    && pass "в коде нет строк без перевода" \
+    || { fail "в коде есть строки, которых нет в po/ru.po (нужны make pot и msgmerge)"; cat "$TMP/msgcmp2.log"; }
 
 # ---------------------------------------------------------------------------
 # Поддельное sysfs: hwmon9 — «видеокарта» с датчиком, hwmon10 — «applesmc»
@@ -94,7 +110,8 @@ mk_fan 2 1100 6300 HDD
 echo "== 1c. Автоматическое сохранение настроек =="
 # Окно настроек строится вне экрана на этом же поддельном дереве; main.c
 # компилируется отдельно с переименованным main() и линкуется с тестом.
-GUI_DEFS=(-DHELPER_INSTALL_PATH='"/nonexistent/fancontrol-helper"' -DDEV_ICON_DIR='"'"$ROOT"'/data/icons/hicolor"' -DVERSION='"test"' -DG_LOG_DOMAIN='"fancontrol"')
+GUI_DEFS=(-DHELPER_INSTALL_PATH='"/nonexistent/fancontrol-helper"' -DDEV_ICON_DIR='"'"$ROOT"'/data/icons/hicolor"' -DVERSION='"test"' -DG_LOG_DOMAIN='"fancontrol"' \
+    -DLOCALEDIR='"/nonexistent/locale"' -DDEV_LOCALE_DIR='"'"$ROOT"'/build/locale"')
 GTK_PKGS=$(pkg-config --cflags --libs gtk+-3.0 xapp)
 if [[ -n "${DISPLAY:-}" ]]; then
     "$CC" -std=gnu11 -Wall -O2 -D_GNU_SOURCE -Dmain=fc_main "${GUI_DEFS[@]}" $(pkg-config --cflags gtk+-3.0 xapp) \
@@ -102,7 +119,7 @@ if [[ -n "${DISPLAY:-}" ]]; then
     "$CC" -std=gnu11 -O2 -D_GNU_SOURCE "${GUI_DEFS[@]}" -I"$ROOT/src" -o "$TMP/test_settings" \
         "$ROOT/tests/test_settings_save.c" "$TMP/fc_main.o" \
         "$ROOT/src/settings_ui.c" "$ROOT/src/hwmon.c" "$ROOT/src/config.c" "$ROOT/src/control.c" \
-        "$ROOT/src/helper_client.c" "$ROOT/src/autostart.c" $GTK_PKGS -lm
+        "$ROOT/src/helper_client.c" "$ROOT/src/autostart.c" "$ROOT/src/i18n.c" $GTK_PKGS -lm
     mkdir -p "$TMP/xdg-save"
     FANCONTROL_HWMON_ROOT="$SYS" XDG_CONFIG_HOME="$TMP/xdg-save" "$TMP/test_settings" || FAILED=$((FAILED + 1))
 else
@@ -115,7 +132,7 @@ start_helper() {
     local in="$TMP/helper.in" out="$TMP/helper.out"
     rm -f "$in" "$out"
     mkfifo "$in" "$out"
-    "$HELPER" --sys-root "$SYS" <"$in" >"$out" &
+    LC_ALL=C "$HELPER" --sys-root "$SYS" <"$in" >"$out" &   # сообщения помощника — английские
     HELPER_PID=$!
     exec {H_IN}>"$in" {H_OUT}<"$out"
 }
@@ -129,25 +146,26 @@ echo "== 2. Помощник: протокол и ограничение обо�
 start_helper
 check_eq "PING" "OK" "$(ask PING)"
 check_eq "ADD fan1 возвращает пределы" "OK 1000 4350" "$(ask "ADD $SMC_DIR fan1")"
-check_eq "ADD с каталогом вне sysfs отвергается" "ERR недопустимый каталог" "$(ask "ADD /etc fan1")"
-check_eq "ADD с .. отвергается" "ERR недопустимый каталог" "$(ask "ADD /sys/class/../etc fan1")"
-check_eq "повторный ADD" "ERR вентилятор уже добавлен" "$(ask "ADD $SMC_DIR fan1")"
+check_eq "ADD с каталогом вне sysfs отвергается" "ERR invalid directory" "$(ask "ADD /etc fan1")"
+check_eq "ADD с .. отвергается" "ERR invalid directory" "$(ask "ADD /sys/class/../etc fan1")"
+check_eq "повторный ADD" "ERR fan already added" "$(ask "ADD $SMC_DIR fan1")"
 check_eq "ADD fan2" "OK 1100 6300" "$(ask "ADD $SMC_DIR fan2")"
-check_eq "ADD вентилятора без min/max" "ERR не читаются fanN_min/fanN_max" "$(ask "ADD $SMC_DIR fan3")"
-check_eq "ADD с именем не fanN" "ERR недопустимое имя вентилятора" "$(ask "ADD $SMC_DIR cpu")"
+check_eq "ADD вентилятора без min/max" "ERR cannot read fanN_min/fanN_max" "$(ask "ADD $SMC_DIR fan3")"
+check_eq "ADD с именем не fanN" "ERR invalid fan name" "$(ask "ADD $SMC_DIR cpu")"
+check_eq "ADD без аргументов" "ERR ADD requires two arguments: directory and fan name" "$(ask "ADD")"
 check_eq "SET выше максимума ограничивается" "OK 4350" "$(ask "SET fan1 99999")"
 check_eq "fan1_output = max" "4350" "$(cat "$SMC/fan1_output")"
 check_eq "SET ниже минимума ограничивается" "OK 1000" "$(ask "SET fan1 10")"
 check_eq "SET в пределах диапазона" "OK 2000" "$(ask "SET fan1 2000")"
 check_eq "ручной режим включается при SET" "1" "$(cat "$SMC/fan1_manual")"
-check_eq "SET неизвестного вентилятора" "ERR вентилятор не добавлен (или имя неоднозначно)" "$(ask "SET fan9 2000")"
-check_eq "SET с нечислом" "ERR неверное число оборотов" "$(ask "SET fan1 abc")"
+check_eq "SET неизвестного вентилятора" "ERR fan not added (or the name is ambiguous)" "$(ask "SET fan9 2000")"
+check_eq "SET с нечислом" "ERR invalid speed value" "$(ask "SET fan1 abc")"
 check_eq "MODE 1" "OK" "$(ask "MODE 1")"
 check_eq "fan2 в ручном режиме" "1" "$(cat "$SMC/fan2_manual")"
 check_eq "MODE 0" "OK" "$(ask "MODE 0")"
 check_eq "fan1 в системном режиме" "0" "$(cat "$SMC/fan1_manual")"
-check_eq "MODE с мусором" "ERR MODE требует 0 или 1" "$(ask "MODE yes")"
-check_eq "неизвестная команда" "ERR неизвестная команда FOO" "$(ask FOO)"
+check_eq "MODE с мусором" "ERR MODE requires 0 or 1" "$(ask "MODE yes")"
+check_eq "неизвестная команда" "ERR unknown command FOO" "$(ask FOO)"
 
 echo 0 > "$SMC/fan1_manual"   # кто-то сбросил режим за спиной помощника
 check_eq "SET восстанавливает ручной режим" "OK 2500" "$(ask "SET fan1 2500")"

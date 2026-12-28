@@ -21,6 +21,11 @@
  *     завершился. Единственное исключение — команда KEEP: после неё вентиляторы
  *     остаются в ручном режиме на последних записанных оборотах.
  *
+ * Необязательные аргументы (GUI передаёт их только при запуске без установки,
+ * через pkexec — никогда):
+ *   --sys-root КАТАЛОГ    корень sysfs вместо /sys (автотесты на поддельном дереве)
+ *   --locale-dir КАТАЛОГ  каталог с переводами сообщений; от root игнорируется
+ *
  * Сборка: см. Makefile в корне проекта (цель build/fancontrol-helper).
  */
 #ifndef _GNU_SOURCE
@@ -29,13 +34,22 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libintl.h>
 #include <limits.h>
+#include <locale.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+/* Сообщения переводятся тем же каталогом, что и интерфейс (po/ru.po). */
+#define PACKAGE "fancontrol-gui"
+#ifndef LOCALEDIR
+#define LOCALEDIR "/usr/share/locale"
+#endif
+#define _(String) gettext(String)
 
 #define MAX_FANS 64
 #define MAX_FAN_NAME 16
@@ -236,32 +250,32 @@ static void handle_line(char *line)
         char *dir = strtok_r(NULL, " \t\r\n", &save);
         char *name = strtok_r(NULL, " \t\r\n", &save);
         if (dir == NULL || name == NULL) {
-            puts("ERR ADD требует два аргумента: каталог и имя вентилятора");
+            puts(_("ERR ADD requires two arguments: directory and fan name"));
             return;
         }
         if (!valid_dir(dir)) {
-            puts("ERR недопустимый каталог");
+            puts(_("ERR invalid directory"));
             return;
         }
         if (!valid_fan_name(name)) {
-            puts("ERR недопустимое имя вентилятора");
+            puts(_("ERR invalid fan name"));
             return;
         }
         if (find_fan(dir, name) != NULL) {
-            puts("ERR вентилятор уже добавлен");
+            puts(_("ERR fan already added"));
             return;
         }
         if (n_fans >= MAX_FANS) {
-            puts("ERR слишком много вентиляторов");
+            puts(_("ERR too many fans"));
             return;
         }
         long min = 0, max = 0;
         if (read_attr_long(dir, name, "min", &min) != 0 || read_attr_long(dir, name, "max", &max) != 0 || max < min) {
-            puts("ERR не читаются fanN_min/fanN_max");
+            puts(_("ERR cannot read fanN_min/fanN_max"));
             return;
         }
         if (!attr_exists(dir, name, "manual") || !attr_exists(dir, name, "output")) {
-            puts("ERR нет fanN_manual или fanN_output");
+            puts(_("ERR no fanN_manual or fanN_output"));
             return;
         }
         Fan *f = &fans[n_fans++];
@@ -277,7 +291,7 @@ static void handle_line(char *line)
     if (strcmp(cmd, "MODE") == 0) {
         char *v = strtok_r(NULL, " \t\r\n", &save);
         if (v == NULL || (strcmp(v, "0") != 0 && strcmp(v, "1") != 0)) {
-            puts("ERR MODE требует 0 или 1");
+            puts(_("ERR MODE requires 0 or 1"));
             return;
         }
         int manual = (*v == '1');
@@ -288,7 +302,7 @@ static void handle_line(char *line)
             else
                 fans[i].manual = manual;
         }
-        puts(failed ? "ERR не удалось записать fanN_manual" : "OK");
+        puts(failed ? _("ERR could not write fanN_manual") : "OK");
         return;
     }
 
@@ -296,19 +310,19 @@ static void handle_line(char *line)
         char *name = strtok_r(NULL, " \t\r\n", &save);
         char *value = strtok_r(NULL, " \t\r\n", &save);
         if (name == NULL || value == NULL) {
-            puts("ERR SET требует имя вентилятора и обороты");
+            puts(_("ERR SET requires a fan name and a speed"));
             return;
         }
         Fan *f = find_fan_by_name(name);
         if (f == NULL) {
-            puts("ERR вентилятор не добавлен (или имя неоднозначно)");
+            puts(_("ERR fan not added (or the name is ambiguous)"));
             return;
         }
         char *end;
         errno = 0;
         long rpm = strtol(value, &end, 10);
         if (errno != 0 || end == value || *end != '\0') {
-            puts("ERR неверное число оборотов");
+            puts(_("ERR invalid speed value"));
             return;
         }
 
@@ -325,7 +339,7 @@ static void handle_line(char *line)
         long manual = 0;
         if (read_attr_long(f->dir, f->name, "manual", &manual) != 0 || manual != 1) {
             if (write_attr(f->dir, f->name, "manual", "1") != 0) {
-                puts("ERR не удалось включить ручной режим");
+                puts(_("ERR could not enable manual mode"));
                 return;
             }
         }
@@ -333,7 +347,7 @@ static void handle_line(char *line)
         char buf[32];
         snprintf(buf, sizeof buf, "%ld", rpm);
         if (write_attr(f->dir, f->name, "output", buf) != 0) {
-            puts("ERR не удалось записать fanN_output");
+            puts(_("ERR could not write fanN_output"));
             return;
         }
         printf("OK %ld\n", rpm);
@@ -355,17 +369,33 @@ static void handle_line(char *line)
         return;
     }
 
-    printf("ERR неизвестная команда %s\n", cmd);
+    printf(_("ERR unknown command %s\n"), cmd);
 }
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && strcmp(argv[1], "--sys-root") == 0) {
-        sys_root = argv[2];
-    } else if (argc != 1) {
-        fprintf(stderr, "использование: %s [--sys-root КАТАЛОГ]\n", argv[0]);
-        return 2;
+    /* Язык сообщений — как у пользователя, запустившего программу. */
+    setlocale(LC_ALL, "");
+    bindtextdomain(PACKAGE, LOCALEDIR);
+    bind_textdomain_codeset(PACKAGE, "UTF-8");
+    textdomain(PACKAGE);
+
+    const char *locale_dir = LOCALEDIR;
+    for (int i = 1; i < argc; i++) {
+        if (i + 1 < argc && strcmp(argv[i], "--sys-root") == 0) {
+            sys_root = argv[++i];
+        } else if (i + 1 < argc && strcmp(argv[i], "--locale-dir") == 0) {
+            i++;
+            /* Каталог переводов — это файлы, которые пользователь может
+             * подменить; от root их не читаем. */
+            if (geteuid() != 0)
+                locale_dir = argv[i];
+        } else {
+            fprintf(stderr, _("usage: %s [--sys-root DIR] [--locale-dir DIR]\n"), argv[0]);
+            return 2;
+        }
     }
+    bindtextdomain(PACKAGE, locale_dir);
 
     /* Отвечаем сразу после каждой команды. */
     setvbuf(stdout, NULL, _IOLBF, 0);

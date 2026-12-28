@@ -24,7 +24,8 @@ JOBS="$(nproc 2>/dev/null || echo 1)"
 # Пакеты Mint/Ubuntu, нужные для сборки. Проверка — через pkg-config.
 #   libgtk-3-dev — интерфейс GTK3
 #   libxapp-dev  — XAppStatusIcon, значок в трее (X-Apps)
-APT_PACKAGES=(build-essential pkg-config libgtk-3-dev libxapp-dev)
+#   gettext      — msgfmt, сборка переводов интерфейса
+APT_PACKAGES=(build-essential pkg-config libgtk-3-dev libxapp-dev gettext)
 PC_MODULES=(gtk+-3.0 xapp)
 
 have_command() { command -v "$1" >/dev/null 2>&1; }
@@ -43,6 +44,7 @@ install_missing_packages() {
         have_command "$m" || missing+=("$m")
     done
     have_command pkg-config || missing+=(pkg-config)
+    have_command msgfmt || missing+=(gettext)
     ((${#missing[@]} == 0)) && return
 
     echo "==> Не хватает компонентов для сборки: ${missing[*]}"

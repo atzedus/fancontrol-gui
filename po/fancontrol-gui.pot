@@ -1,0 +1,463 @@
+# Translation template for fancontrol-gui.
+# Copyright (C) 2026 Roman A. Grigorovich
+# This file is distributed under the same license as the fancontrol-gui package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: fancontrol-gui 1.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 04:55+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#, c-format
+msgid "status: %s"
+msgstr ""
+
+msgid "exit: the fans stay at their current speeds"
+msgstr ""
+
+msgid "Fan speeds fixed"
+msgstr ""
+
+msgid ""
+"The program has exited and no longer watches the temperature. Start the "
+"program again to restore control."
+msgstr ""
+
+msgid "Quit and keep the fan speeds?"
+msgstr ""
+
+msgid ""
+"After the program quits, the fans stay at the speeds set right now and stop "
+"following the temperature: they do not speed up when it gets hotter.\n"
+"Control returns the next time you start the program."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Quit, keeping speeds"
+msgstr ""
+
+msgid "Fan Control"
+msgstr ""
+
+msgid "native X-Apps (panel applet)"
+msgstr ""
+
+msgid "classic system tray"
+msgstr ""
+
+msgid "no support"
+msgstr ""
+
+#, c-format
+msgid "tray icon: %s"
+msgstr ""
+
+msgid "Temperature: —"
+msgstr ""
+
+msgid "Control the fans"
+msgstr ""
+
+msgid "Settings…"
+msgstr ""
+
+msgid "Quit, keeping fan speeds"
+msgstr ""
+
+msgid "Quit"
+msgstr ""
+
+#, c-format
+msgid ""
+"Fan Control — %d °C\n"
+"%s\n"
+"Range: %d–%d °C%s"
+msgstr ""
+
+msgid ""
+"\n"
+"Paused"
+msgstr ""
+
+#, c-format
+msgid "Temperature: %d °C   (%s)"
+msgstr ""
+
+msgid "Temperature: no data"
+msgstr ""
+
+#, c-format
+msgid "%s: %d rpm"
+msgstr ""
+
+#, c-format
+msgid "Could not switch the fan mode: %s"
+msgstr ""
+
+msgid "Control paused — the fans are managed by the system"
+msgstr ""
+
+msgid "Temperature sensor unavailable — the fans are managed by the system"
+msgstr ""
+
+#, c-format
+msgid "Control on: %s — %d °C, minimum up to %d °C, maximum at %d °C%s"
+msgstr ""
+
+msgid " (demo mode, nothing is written)"
+msgstr ""
+
+#, c-format
+msgid ""
+"Could not set the speed of %s: %s — the fans have been returned to system "
+"control"
+msgstr ""
+
+msgid ""
+"No temperature sensor or fans with fanN_output found. Check the settings."
+msgstr ""
+
+msgid ""
+"Demo mode (--dry-run): values are only displayed, the fans are not "
+"controlled."
+msgstr ""
+
+msgid ""
+"The helper fancontrol-helper was not found. Install the program: sudo ./"
+"build.sh install"
+msgstr ""
+
+msgid "Getting permission to control the fans…"
+msgstr ""
+
+msgid "Starting the helper…"
+msgstr ""
+
+#, c-format
+msgid "helper not started: %s"
+msgstr ""
+
+#, c-format
+msgid ""
+"Could not get permission to control the fans: %s. Press “Retry connection”."
+msgstr ""
+
+#, c-format
+msgid "retrying the helper in %d s (attempt %d)"
+msgstr ""
+
+#, c-format
+msgid ""
+"%s\n"
+"Open the tray icon → “Settings” → “Retry connection”."
+msgstr ""
+
+msgid "Fan control has not started"
+msgstr ""
+
+#, c-format
+msgid "Could not register fan %s: %s"
+msgstr ""
+
+#, c-format
+msgid "helper started, fans: %u"
+msgstr ""
+
+msgid ""
+"Lost contact with the helper. If the fans did not return to system control, "
+"press “Retry connection”."
+msgstr ""
+
+#, c-format
+msgid "Could not save the settings: %s"
+msgstr ""
+
+msgid "The program is hidden in the tray"
+msgstr ""
+
+msgid ""
+"Fan control keeps running. To stop it, choose “Quit” in the tray icon menu."
+msgstr ""
+
+#, c-format
+msgid "hwmon devices found: %u"
+msgstr ""
+
+msgid "exit: returning the fans to system control"
+msgstr ""
+
+#, c-format
+msgid "Screenshot saved: %s\n"
+msgstr ""
+
+#, c-format
+msgid "Could not save %s: %s\n"
+msgstr ""
+
+msgid "No access to the display\n"
+msgstr ""
+
+msgid "Control on (demo mode for the screenshot)"
+msgstr ""
+
+msgid "Do not show the window at startup — tray icon only"
+msgstr ""
+
+msgid "Only show values, do not control the fans"
+msgstr ""
+
+msgid "Print the version and exit"
+msgstr ""
+
+msgid "Save the settings window as PNG and exit (for development)"
+msgstr ""
+
+msgid "FILE"
+msgstr ""
+
+#, c-format
+msgid "%% of the range — minimum up to %d °C"
+msgstr ""
+
+msgid "The program will start at login"
+msgstr ""
+
+msgid "Autostart at login is off"
+msgstr ""
+
+#, c-format
+msgid "Could not change autostart: %s"
+msgstr ""
+
+#, c-format
+msgid "%u fan"
+msgid_plural "%u fans"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Temperature sensor:"
+msgstr ""
+
+msgid ""
+"Fan speed is controlled by this sensor.\n"
+"Click to choose another one: the list can be searched by name."
+msgstr ""
+
+msgid "Search: for example, edge or TC0P"
+msgstr ""
+
+msgid "Nothing found"
+msgstr ""
+
+msgid "Temperature range:"
+msgstr ""
+
+msgid ""
+"Lower bound of the range. The fans run at their minimum while the "
+"temperature is below the ramp start."
+msgstr ""
+
+msgid "Above this temperature the fans run at their maximum."
+msgstr ""
+
+msgid "Ramp start:"
+msgstr ""
+
+msgid ""
+"The share of the range during which the fans hold their minimum; the\n"
+"ramp up to the maximum starts after it. 0 % — the ramp starts right at\n"
+"the minimum temperature, 100 % — minimum all the way up to the maximum.\n"
+"Set as a share of the range, so it needs no adjusting when the minimum\n"
+"or maximum changes."
+msgstr ""
+
+msgid "Fan device:"
+msgstr ""
+
+msgid "Polling interval:"
+msgstr ""
+
+msgid "s"
+msgstr ""
+
+msgid "Show the temperature next to the tray icon"
+msgstr ""
+
+msgid "At login:"
+msgstr ""
+
+msgid "Start the program automatically (hidden in the tray)"
+msgstr ""
+
+msgid ""
+"Permission to control the fans is granted without a password prompt (this is "
+"how the polkit policy is set up when the program is installed)."
+msgstr ""
+
+msgid "Fans"
+msgstr ""
+
+msgid "Unchecking returns the fans to system control and freezes the settings."
+msgstr ""
+
+msgid "Retry connection"
+msgstr ""
+
+msgid "Defaults"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Fan"
+msgstr ""
+
+msgid "Speed: now → target"
+msgstr ""
+
+msgid "Range"
+msgstr ""
+
+msgid "Coefficient"
+msgstr ""
+
+msgid "no data"
+msgstr ""
+
+msgid "The fan has no fanN_min/fanN_max — it is not controlled."
+msgstr ""
+
+msgid ""
+"How many times to scale the calculated rise above the minimum.\n"
+"1.00 — as calculated; 1.20 — faster by 20 %; 0.80 — slower.\n"
+"The speed always stays within the fan's range."
+msgstr ""
+
+msgid "No fans found."
+msgstr ""
+
+msgid ""
+"fancontrol-gui: fan control settings. This file is managed by the program."
+msgstr ""
+
+#, c-format
+msgid "Could not save %s: %s"
+msgstr ""
+
+#, c-format
+msgid "error writing to the helper: %s"
+msgstr ""
+
+#, c-format
+msgid "error reading from the helper: %s"
+msgstr ""
+
+#, c-format
+msgid "the helper has not answered for %d ms"
+msgstr ""
+
+msgid "the helper has exited"
+msgstr ""
+
+msgid ""
+"Helper not started: access not granted — the authorization dialog was "
+"cancelled or declined"
+msgstr ""
+
+msgid "Helper not started: could not run pkexec or fancontrol-helper"
+msgstr ""
+
+#, c-format
+msgid "The helper exited with code %d without answering the request"
+msgstr ""
+
+#, c-format
+msgid "The helper was terminated by signal %d without answering the request"
+msgstr ""
+
+msgid "The helper exited without answering the request"
+msgstr ""
+
+#, c-format
+msgid "The helper answered PING with: %s"
+msgstr ""
+
+msgid "the helper is not running"
+msgstr ""
+
+#, c-format
+msgid "helper: %s"
+msgstr ""
+
+#, c-format
+msgid "unexpected reply from the helper: %s"
+msgstr ""
+
+#, c-format
+msgid "Could not remove %s: %s"
+msgstr ""
+
+msgid "Controls fan speeds from a temperature sensor"
+msgstr ""
+
+msgid "ERR ADD requires two arguments: directory and fan name"
+msgstr ""
+
+msgid "ERR invalid directory"
+msgstr ""
+
+msgid "ERR invalid fan name"
+msgstr ""
+
+msgid "ERR fan already added"
+msgstr ""
+
+msgid "ERR too many fans"
+msgstr ""
+
+msgid "ERR cannot read fanN_min/fanN_max"
+msgstr ""
+
+msgid "ERR no fanN_manual or fanN_output"
+msgstr ""
+
+msgid "ERR MODE requires 0 or 1"
+msgstr ""
+
+msgid "ERR could not write fanN_manual"
+msgstr ""
+
+msgid "ERR SET requires a fan name and a speed"
+msgstr ""
+
+msgid "ERR fan not added (or the name is ambiguous)"
+msgstr ""
+
+msgid "ERR invalid speed value"
+msgstr ""
+
+msgid "ERR could not enable manual mode"
+msgstr ""
+
+msgid "ERR could not write fanN_output"
+msgstr ""
+
+#, c-format
+msgid "ERR unknown command %s\n"
+msgstr ""
+
+#, c-format
+msgid "usage: %s [--sys-root DIR] [--locale-dir DIR]\n"
+msgstr ""

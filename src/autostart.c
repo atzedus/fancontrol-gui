@@ -1,4 +1,5 @@
 #include "autostart.h"
+#include "i18n.h"
 
 #include <errno.h>
 #include <glib/gstdio.h>
@@ -41,6 +42,33 @@ gboolean autostart_is_enabled(void)
     return enabled;
 }
 
+/*
+ * Код текущего языка ("ru", "ru_RU") — так же, как его выбирает gettext:
+ * сначала LANGUAGE (может быть списком через ':'), потом LC_ALL, LC_MESSAGES,
+ * LANG. NULL — язык не задан (C, POSIX).
+ */
+static gchar *current_language(void)
+{
+    static const gchar *vars[] = { "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG" };
+    for (guint i = 0; i < G_N_ELEMENTS(vars); i++) {
+        const gchar *v = g_getenv(vars[i]);
+        if (v == NULL || *v == '\0' || g_strcmp0(v, "C") == 0 || g_strcmp0(v, "POSIX") == 0)
+            continue;
+        const gchar *colon = strchr(v, ':');
+        gsize len = colon != NULL ? (gsize)(colon - v) : strlen(v);
+        const gchar *dot = memchr(v, '.', len);
+        const gchar *at = memchr(v, '@', len);
+        if (dot != NULL)
+            len = MIN(len, (gsize)(dot - v));
+        if (at != NULL)
+            len = MIN(len, (gsize)(at - v));
+        if (len == 1 && v[0] == 'C')
+            return NULL; /* C.UTF-8 */
+        return g_strndup(v, len);
+    }
+    return NULL;
+}
+
 gboolean autostart_set_enabled(gboolean enabled, GError **error)
 {
     gchar *path = autostart_file_path();
@@ -49,7 +77,7 @@ gboolean autostart_set_enabled(gboolean enabled, GError **error)
         gboolean ok = g_unlink(path) == 0 || errno == ENOENT;
         if (!ok)
             g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(errno),
-                        "Не удалось удалить %s: %s", path, g_strerror(errno));
+                        _("Could not remove %s: %s"), path, g_strerror(errno));
         g_free(path);
         return ok;
     }
@@ -60,8 +88,20 @@ gboolean autostart_set_enabled(gboolean enabled, GError **error)
 
     GKeyFile *kf = g_key_file_new();
     g_key_file_set_string(kf, GROUP, "Type", "Application");
-    g_key_file_set_string(kf, GROUP, "Name", "Управление вентиляторами");
-    g_key_file_set_string(kf, GROUP, "Comment", "Регулировка оборотов вентиляторов по температуре");
+    /* Как в data/org.fancontrol.gui.desktop: без локали в ключе — английский,
+     * с локалью — перевод на текущий язык. */
+    g_key_file_set_string(kf, GROUP, "Name", "Fan Control");
+    g_key_file_set_string(kf, GROUP, "Comment", "Controls fan speeds from a temperature sensor");
+    gchar *lang = current_language();
+    if (lang != NULL) {
+        gchar *key = g_strdup_printf("Name[%s]", lang);
+        g_key_file_set_string(kf, GROUP, key, _("Fan Control"));
+        g_free(key);
+        key = g_strdup_printf("Comment[%s]", lang);
+        g_key_file_set_string(kf, GROUP, key, _("Controls fan speeds from a temperature sensor"));
+        g_free(key);
+        g_free(lang);
+    }
     g_key_file_set_string(kf, GROUP, "Exec", exec);
     g_key_file_set_string(kf, GROUP, "Icon", "org.fancontrol.gui");
     g_key_file_set_boolean(kf, GROUP, "X-GNOME-Autostart-enabled", TRUE);
@@ -78,7 +118,7 @@ gboolean autostart_set_enabled(gboolean enabled, GError **error)
     gboolean ok = g_file_set_contents(tmp, data, -1, error);
     if (ok && g_rename(tmp, path) != 0) {
         g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(errno),
-                    "Не удалось сохранить %s: %s", path, g_strerror(errno));
+                    _("Could not save %s: %s"), path, g_strerror(errno));
         ok = FALSE;
         g_unlink(tmp);
     }

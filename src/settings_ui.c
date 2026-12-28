@@ -8,6 +8,7 @@
 #include "app.h"
 #include "autostart.h"
 #include "control.h"
+#include "i18n.h"
 
 #include <strings.h> /* strcasestr */
 
@@ -207,7 +208,7 @@ static void on_fandev_changed(GtkComboBox *combo, gpointer user_data)
  * градус, — так видно, что при изменении диапазона кривая следует за ним. */
 static void ramp_label_update(App *a)
 {
-    gchar *text = g_strdup_printf("%% диапазона — до %d °C вентиляторы на минимуме", config_ramp_temp(a->cfg));
+    gchar *text = g_strdup_printf(_("%% of the range — minimum up to %d °C"), config_ramp_temp(a->cfg));
     gtk_label_set_text(GTK_LABEL(a->ramp_label), text);
     g_free(text);
 }
@@ -283,10 +284,10 @@ static void on_autostart_toggled(GtkToggleButton *button, gpointer user_data)
     gboolean enabled = gtk_toggle_button_get_active(button);
     GError *error = NULL;
     if (autostart_set_enabled(enabled, &error)) {
-        app_set_status(a, enabled ? "Программа будет запускаться при входе в систему"
-                                  : "Автозапуск при входе отключён");
+        app_set_status(a, "%s", enabled ? _("The program will start at login")
+                                        : _("Autostart at login is off"));
     } else {
-        app_set_status(a, "Не удалось изменить автозапуск: %s", error->message);
+        app_set_status(a, _("Could not change autostart: %s"), error->message);
         g_error_free(error);
         a->in_update = TRUE;
         gtk_toggle_button_set_active(button, !enabled);
@@ -346,22 +347,10 @@ static GtkWidget *spin_new(gdouble value, gdouble lower, gdouble upper, gdouble 
     return gtk_spin_button_new(adj, 1, digits);
 }
 
-/* "1 вентилятор", "2 вентилятора", "5 вентиляторов" */
+/* «1 fan», «2 fans» — формы числа берутся из перевода. */
 static gchar *fan_count_text(guint n)
 {
-    const gchar *word;
-    if (n % 100 >= 11 && n % 100 <= 14)
-        word = "вентиляторов";
-    else {
-        switch (n % 10) {
-        case 1: word = "вентилятор"; break;
-        case 2:
-        case 3:
-        case 4: word = "вентилятора"; break;
-        default: word = "вентиляторов"; break;
-        }
-    }
-    return g_strdup_printf("%u %s", n, word);
+    return g_strdup_printf(_n("%u fan", "%u fans", n), n);
 }
 
 /* ---------- построение ---------- */
@@ -377,7 +366,7 @@ GtkWidget *settings_pane_new(App *a)
     gtk_box_pack_start(GTK_BOX(box), GTK_WIDGET(grid), FALSE, FALSE, 0);
 
     /* --- Датчик температуры --- */
-    gtk_grid_attach(grid, label_new("Датчик температуры:", 0, FALSE), 0, 0, 1, 1);
+    gtk_grid_attach(grid, label_new(_("Temperature sensor:"), 0, FALSE), 0, 0, 1, 1);
 
     /* Кнопка с названием текущего датчика; щелчок открывает список с поиском. */
     GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -393,8 +382,8 @@ GtkWidget *settings_pane_new(App *a)
     gtk_container_add(GTK_CONTAINER(a->sensor_button), button_box);
     gtk_widget_set_hexpand(a->sensor_button, TRUE);
     gtk_widget_set_tooltip_text(a->sensor_button,
-                                "По температуре этого датчика регулируются обороты.\n"
-                                "Нажмите, чтобы выбрать другой: в списке можно искать по названию.");
+                                _("Fan speed is controlled by this sensor.\nClick to choose another one: the list "
+                                   "can be searched by name."));
     g_signal_connect(a->sensor_button, "clicked", G_CALLBACK(on_sensor_button_clicked), a);
     gtk_grid_attach(grid, a->sensor_button, 1, 0, 1, 1);
 
@@ -406,7 +395,7 @@ GtkWidget *settings_pane_new(App *a)
     gtk_container_add(GTK_CONTAINER(a->sensor_popover), popover_box);
 
     a->sensor_search = gtk_search_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(a->sensor_search), "Поиск: например, edge или TC0P");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(a->sensor_search), _("Search: for example, edge or TC0P"));
     g_signal_connect(a->sensor_search, "changed", G_CALLBACK(on_sensor_search_changed), a);
     g_signal_connect(a->sensor_search, "activate", G_CALLBACK(on_sensor_search_activate), a);
     g_signal_connect(a->sensor_search, "map", G_CALLBACK(on_sensor_search_map), NULL);
@@ -459,7 +448,7 @@ GtkWidget *settings_pane_new(App *a)
     gtk_box_pack_start(GTK_BOX(popover_box), a->sensor_scroll, FALSE, FALSE, 0);
 
     /* Когда поиск ничего не нашёл, вместо пустого списка — надпись. */
-    a->sensor_empty = gtk_label_new("Ничего не найдено");
+    a->sensor_empty = gtk_label_new(_("Nothing found"));
     gtk_widget_set_size_request(a->sensor_empty, 380, -1);
     gtk_widget_set_margin_top(a->sensor_empty, 12);
     gtk_widget_set_margin_bottom(a->sensor_empty, 12);
@@ -476,13 +465,13 @@ GtkWidget *settings_pane_new(App *a)
     sensor_update_empty_state(a);
 
     /* --- Диапазон температуры --- */
-    gtk_grid_attach(grid, label_new("Диапазон температуры:", 0, FALSE), 0, 1, 1, 1);
+    gtk_grid_attach(grid, label_new(_("Temperature range:"), 0, FALSE), 0, 1, 1, 1);
     GtkWidget *range = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     a->min_spin = spin_new(60, 0, TEMP_ABS_MAX - 1, 1, 5, 0);
-    gtk_widget_set_tooltip_text(a->min_spin, "Нижняя граница диапазона. Вентиляторы крутятся на минимуме, "
-                                              "пока температура ниже начала разгона.");
+    gtk_widget_set_tooltip_text(a->min_spin, _("Lower bound of the range. The fans run at their minimum while the "
+                                                "temperature is below the ramp start."));
     a->max_spin = spin_new(85, 1, TEMP_ABS_MAX, 1, 5, 0);
-    gtk_widget_set_tooltip_text(a->max_spin, "Выше этой температуры вентиляторы крутятся на максимуме.");
+    gtk_widget_set_tooltip_text(a->max_spin, _("Above this temperature the fans run at their maximum."));
     g_signal_connect(a->min_spin, "value-changed", G_CALLBACK(on_range_changed), a);
     g_signal_connect(a->max_spin, "value-changed", G_CALLBACK(on_range_changed), a);
     gtk_box_pack_start(GTK_BOX(range), a->min_spin, FALSE, FALSE, 0);
@@ -492,14 +481,14 @@ GtkWidget *settings_pane_new(App *a)
     gtk_grid_attach(grid, range, 1, 1, 1, 1);
 
     /* --- Начало разгона --- */
-    gtk_grid_attach(grid, label_new("Начало разгона:", 0, FALSE), 0, 2, 1, 1);
+    gtk_grid_attach(grid, label_new(_("Ramp start:"), 0, FALSE), 0, 2, 1, 1);
     GtkWidget *ramp_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     a->ramp_spin = spin_new(40, 0, 100, 5, 25, 0);
     gtk_widget_set_tooltip_text(a->ramp_spin,
-                                "Какую долю диапазона вентиляторы держат минимум; дальше начинается\n"
-                                "разгон до максимума. 0 % — разгон сразу от минимальной температуры,\n"
-                                "100 % — минимум до самого максимума. Задаётся долей диапазона, поэтому\n"
-                                "при изменении минимума или максимума править его не нужно.");
+                                _("The share of the range during which the fans hold their minimum; the\nramp up "
+                                   "to the maximum starts after it. 0 % — the ramp starts right at\nthe minimum "
+                                   "temperature, 100 % — minimum all the way up to the maximum.\nSet as a share of "
+                                   "the range, so it needs no adjusting when the minimum\nor maximum changes."));
     g_signal_connect(a->ramp_spin, "value-changed", G_CALLBACK(on_ramp_changed), a);
     a->ramp_label = gtk_label_new("");
     gtk_widget_set_hexpand(a->ramp_label, TRUE);
@@ -509,7 +498,7 @@ GtkWidget *settings_pane_new(App *a)
     gtk_grid_attach(grid, ramp_row, 1, 2, 1, 1);
 
     /* --- Устройство вентиляторов --- */
-    gtk_grid_attach(grid, label_new("Устройство вентиляторов:", 0, FALSE), 0, 3, 1, 1);
+    gtk_grid_attach(grid, label_new(_("Fan device:"), 0, FALSE), 0, 3, 1, 1);
     GtkListStore *fandevs = gtk_list_store_new(N_FANDEV_COLS, G_TYPE_POINTER, G_TYPE_STRING);
     for (guint d = 0; d < a->devs->len; d++) {
         HwmonDev *dev = a->devs->pdata[d];
@@ -532,29 +521,29 @@ GtkWidget *settings_pane_new(App *a)
     gtk_grid_attach(grid, a->fan_combo, 1, 3, 1, 1);
 
     /* --- Интервал опроса и подпись в трее --- */
-    gtk_grid_attach(grid, label_new("Интервал опроса:", 0, FALSE), 0, 4, 1, 1);
+    gtk_grid_attach(grid, label_new(_("Polling interval:"), 0, FALSE), 0, 4, 1, 1);
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     a->interval_spin = spin_new(2, 1, 10, 1, 1, 0);
     g_signal_connect(a->interval_spin, "value-changed", G_CALLBACK(on_interval_changed), a);
     gtk_box_pack_start(GTK_BOX(row), a->interval_spin, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(row), label_new("сек", 0, FALSE), FALSE, FALSE, 0);
-    a->tray_check = gtk_check_button_new_with_label("Показывать температуру рядом со значком в трее");
+    gtk_box_pack_start(GTK_BOX(row), label_new(_("s"), 0, FALSE), FALSE, FALSE, 0);
+    a->tray_check = gtk_check_button_new_with_label(_("Show the temperature next to the tray icon"));
     g_signal_connect(a->tray_check, "toggled", G_CALLBACK(on_tray_label_toggled), a);
     gtk_box_pack_start(GTK_BOX(row), a->tray_check, FALSE, FALSE, 12);
     gtk_grid_attach(grid, row, 1, 4, 1, 1);
 
     /* --- Автозапуск при входе --- */
-    gtk_grid_attach(grid, label_new("При входе в систему:", 0, FALSE), 0, 5, 1, 1);
-    a->autostart_check = gtk_check_button_new_with_label("Запускать программу автоматически (свернутой в трей)");
+    gtk_grid_attach(grid, label_new(_("At login:"), 0, FALSE), 0, 5, 1, 1);
+    a->autostart_check = gtk_check_button_new_with_label(_("Start the program automatically (hidden in the tray)"));
     gtk_widget_set_tooltip_text(a->autostart_check,
-                                "Права на управление вентиляторами выдаются без запроса пароля "
-                                "(так настроена политика polkit при установке программы).");
+                                _("Permission to control the fans is granted without a password prompt (this is "
+                                   "how the polkit policy is set up when the program is installed)."));
     g_signal_connect(a->autostart_check, "toggled", G_CALLBACK(on_autostart_toggled), a);
     gtk_widget_set_halign(a->autostart_check, GTK_ALIGN_START);
     gtk_grid_attach(grid, a->autostart_check, 1, 5, 1, 1);
 
     /* --- Вентиляторы --- */
-    GtkWidget *frame = gtk_frame_new("Вентиляторы");
+    GtkWidget *frame = gtk_frame_new(_("Fans"));
     gtk_box_pack_start(GTK_BOX(box), frame, FALSE, FALSE, 0);
     a->fans_grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(a->fans_grid), 6);
@@ -563,10 +552,9 @@ GtkWidget *settings_pane_new(App *a)
     gtk_container_add(GTK_CONTAINER(frame), a->fans_grid);
 
     /* --- Включение управления --- */
-    a->control_check = gtk_check_button_new_with_label("Управлять вентиляторами");
+    a->control_check = gtk_check_button_new_with_label(_("Control the fans"));
     gtk_widget_set_tooltip_text(a->control_check,
-                                "Снятие флажка возвращает вентиляторы системному управлению "
-                                "и замораживает настройки.");
+                                _("Unchecking returns the fans to system control and freezes the settings."));
     g_signal_connect(a->control_check, "toggled", G_CALLBACK(on_control_toggled), a);
     gtk_box_pack_start(GTK_BOX(box), a->control_check, FALSE, FALSE, 0);
 
@@ -580,14 +568,14 @@ GtkWidget *settings_pane_new(App *a)
 
     /* --- Кнопки --- */
     GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    a->retry_button = gtk_button_new_with_label("Повторить подключение");
+    a->retry_button = gtk_button_new_with_label(_("Retry connection"));
     gtk_widget_set_no_show_all(a->retry_button, TRUE);
     g_signal_connect(a->retry_button, "clicked", G_CALLBACK(on_retry_clicked), a);
     gtk_box_pack_start(GTK_BOX(buttons), a->retry_button, FALSE, FALSE, 0);
-    GtkWidget *reset = gtk_button_new_with_label("По умолчанию");
+    GtkWidget *reset = gtk_button_new_with_label(_("Defaults"));
     g_signal_connect(reset, "clicked", G_CALLBACK(on_reset_clicked), a);
     gtk_box_pack_start(GTK_BOX(buttons), reset, FALSE, FALSE, 0);
-    GtkWidget *close = gtk_button_new_with_label("Закрыть");
+    GtkWidget *close = gtk_button_new_with_label(_("Close"));
     g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), a);
     gtk_box_pack_end(GTK_BOX(buttons), close, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), buttons, FALSE, FALSE, 0);
@@ -643,7 +631,7 @@ void settings_rebuild_fans(App *a)
     GList *children = gtk_container_get_children(GTK_CONTAINER(grid));
     g_list_free_full(children, (GDestroyNotify)gtk_widget_destroy);
 
-    const gchar *headers[] = { "Вентилятор", "Обороты: сейчас → цель", "Диапазон", "Коэффициент" };
+    const gchar *headers[] = { _("Fan"), _("Speed: now → target"), _("Range"), _("Coefficient") };
     for (gint c = 0; c < 4; c++) {
         GtkWidget *label = label_new(headers[c], (c == 1 || c == 2) ? 1.0 : 0.0, TRUE);
         gtk_widget_set_halign(label, GTK_ALIGN_START);
@@ -669,16 +657,16 @@ void settings_rebuild_fans(App *a)
             fu->row_range = gtk_label_new(text);
             g_free(text);
         } else {
-            fu->row_range = gtk_label_new("нет данных");
-            gtk_widget_set_tooltip_text(fu->row_range, "У вентилятора нет fanN_min/fanN_max — он не управляется.");
+            fu->row_range = gtk_label_new(_("no data"));
+            gtk_widget_set_tooltip_text(fu->row_range, _("The fan has no fanN_min/fanN_max — it is not controlled."));
         }
         gtk_widget_set_halign(fu->row_range, GTK_ALIGN_END);
 
         fu->row_coef = spin_new(config_get_coef(a->cfg, f->name), FC_COEF_MIN, FC_COEF_MAX, 0.05, 0.1, 2);
         gtk_widget_set_tooltip_text(fu->row_coef,
-                                    "Во сколько раз увеличить превышение расчётной скорости над минимумом.\n"
-                                    "1.00 — как рассчитано; 1.20 — на 20 % быстрее; 0.80 — медленнее.\n"
-                                    "Скорость всегда остаётся в пределах диапазона вентилятора.");
+                                    _("How many times to scale the calculated rise above the minimum.\n1.00 — as "
+                                       "calculated; 1.20 — faster by 20 %; 0.80 — slower.\nThe speed always stays "
+                                       "within the fan's range."));
         gtk_widget_set_sensitive(fu->row_coef, f->has_limits);
         g_signal_connect(fu->row_coef, "value-changed", G_CALLBACK(on_coef_changed), fu);
 
@@ -689,7 +677,7 @@ void settings_rebuild_fans(App *a)
     }
 
     if (a->fans_ui->len == 0) {
-        GtkWidget *label = gtk_label_new("Вентиляторы не найдены.");
+        GtkWidget *label = gtk_label_new(_("No fans found."));
         gtk_widget_set_halign(label, GTK_ALIGN_START);
         gtk_grid_attach(grid, label, 0, 1, 4, 1);
     }

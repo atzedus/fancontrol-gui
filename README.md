@@ -5,8 +5,8 @@
 A graphical program that adjusts fan speed according to the temperature of a
 sensor of your choice. It replaces the console
 [fancontrol](https://github.com/atzedus/fancontrol) (Go) and does the same job,
-but with a settings window and a tray icon. The interface and the source
-comments are in Russian.
+but with a settings window and a tray icon. The interface is in English or
+Russian, following the system language; the source comments are in Russian.
 
 Written in **C with GTK3 and X-Apps** — the stack Cinnamon itself and Linux
 Mint's own applications are written in (xed, xreader, mintUpdate…). The tray
@@ -36,7 +36,7 @@ the icon, a tooltip, and opens a menu on click.
 - Speed is raised as soon as the temperature goes up and is lowered smoothly,
   ignoring one-degree fluctuations of the readings.
 - On exit (including a crash) the fans are returned to system control. The
-  exception is *«Выйти, зафиксировав обороты»* (quit, keeping the fan speeds).
+  exception is *Quit, keeping fan speeds*.
 - Settings are **saved automatically on every change** in
   `~/.config/fancontrol-gui/config.ini` and loaded on the next start: the
   program immediately works with the saved sensor, range, coefficients and
@@ -71,7 +71,7 @@ fancontrol-helper  (as root, via pkexec)          writing fanN_manual / fanN_out
 
 - Linux Mint 21 or newer (Cinnamon, MATE or XFCE), or a compatible
   distribution.
-- To build: `build-essential pkg-config libgtk-3-dev libxapp-dev`.
+- To build: `build-essential pkg-config libgtk-3-dev libxapp-dev gettext`.
 - Already part of Mint: `libxapp1`, `polkitd`/`pkexec`.
 
 ## Building and installing
@@ -83,7 +83,8 @@ cd fancontrol-gui
 ./build.sh            # checks the dependencies (installs missing ones via apt)
                       # and builds build/fancontrol-gui and build/fancontrol-helper
 ./build.sh install    # builds and installs system-wide (needs sudo)
-./build.sh test       # builds and runs the self-tests (works while the program is running)
+./build.sh test       # builds and runs the self-tests (works while the program is running);
+                      # they also check that the translation is complete
 ./build.sh run        # builds and runs without installing
 ./build.sh uninstall  # removes it from the system
 ./build.sh clean      # removes build/
@@ -94,10 +95,10 @@ To install elsewhere: `PREFIX=/usr/local ./build.sh install`.
 The same by hand:
 
 ```bash
-sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev
+sudo apt install build-essential pkg-config libgtk-3-dev libxapp-dev gettext
 make                  # builds into build/
 sudo make install     # /usr/bin/fancontrol-gui, /usr/libexec/fancontrol-helper,
-                      # icons, menu entry and polkit policy
+                      # icons, menu entry, polkit policy, translations
 make check            # self-tests
 sudo make uninstall
 ```
@@ -112,15 +113,18 @@ src/control.c                 fan speed calculation (curve + coefficient)
 src/config.c                  reading and writing settings
 src/autostart.c               autostart at login (~/.config/autostart)
 src/helper_client.c           starting the helper and talking to it
+src/i18n.c                    where the translation is looked up
 src/helper/fancontrol-helper.c  the privileged helper
+po/fancontrol-gui.pot         the list of all translatable strings
+po/ru.po                      the Russian translation
 data/                         icons, menu entry, polkit policy
 tests/                        self-tests
 ```
 
 ## Running
 
-From the menu — *Управление вентиляторами* (Fan control) under *Параметры*
-(Preferences) — or from a terminal:
+From the menu — *Fan control* under *Preferences* (the names are translated
+along with the interface) — or from a terminal:
 
 ```bash
 fancontrol-gui                 # settings window + tray icon
@@ -130,7 +134,7 @@ fancontrol-gui --dry-run       # only show values, write nothing
 
 No password is asked. Starting it again just opens the window of the already
 running instance. Closing the window hides it into the tray; to stop the
-program, choose *«Выход»* (Quit) in the tray menu.
+program, choose *Quit* in the tray menu.
 
 ### Without installing
 
@@ -166,20 +170,18 @@ responds to warming immediately, but lowers the speed only when the
 temperature has fallen 2 °C below the value the speeds were calculated for —
 and smoothly: the full travel of a fan takes at least a minute.
 
-The tray menu has a *«Управлять вентиляторами»* (Control the fans) check
-item — unchecking it returns the fans to system control without closing the
-program (handy for comparing with the stock control).
+The tray menu has a *Control the fans* check item — unchecking it returns the
+fans to system control without closing the program (handy for comparing with
+the stock control).
 
-***«Выйти, зафиксировав обороты»*** (quit, keeping the fan speeds) is like
-*Quit*, but the fans stay in manual mode at their current speeds. After that
+***Quit, keeping fan speeds*** is like *Quit*, but the fans stay in manual mode at their current speeds. After that
 nothing watches the temperature: the fans will not speed up when it gets
 hotter. Control returns the next time you start the program. The item is only
 available while control is on, and it asks for confirmation.
 
 ## Autostart at login
 
-Tick **«Запускать программу автоматически»** (Start the program automatically)
-in the settings window. It creates
+Tick **Start the program automatically** in the settings window. It creates
 `~/.config/autostart/org.fancontrol.gui.desktop` (the same mechanism as
 *Startup Applications*), and after login the program appears in the tray by
 itself and starts controlling the fans. The window is not shown.
@@ -187,7 +189,29 @@ itself and starts controlling the fans. The window is not shown.
 If the helper fails to start at autostart (services not ready yet), the
 program retries a few times and then shows a notification — the window does
 not pop up. The tray icon is there in any case; the settings with the
-*«Повторить подключение»* (Retry connection) button open from it.
+*Retry connection* button open from it.
+
+## Languages
+
+The texts in the code are English: that is the default language and the
+fallback when there is no translation. The Russian translation is installed
+as `/usr/share/locale/ru/LC_MESSAGES/fancontrol-gui.mo` and is used when the
+system language is Russian; without installation it is taken from
+`build/locale`. The menu entry, the polkit dialog and the messages of the
+helper are translated too.
+
+To add a language, copy `po/fancontrol-gui.pot` to `po/<lang>.po` (for
+example `po/de.po`), fill in the header (`Language`, `Plural-Forms`) and the
+`msgstr` lines, then build and install — `make` compiles every `po/*.po`.
+After changing the texts in the code, update the list of strings and merge it
+into the translation:
+
+```bash
+make pot && msgmerge -U po/ru.po po/fancontrol-gui.pot
+```
+
+`./build.sh test` fails if a string in the code has no Russian translation or
+a translation breaks a format specifier.
 
 ## Files
 
@@ -202,7 +226,8 @@ not pop up. The tray icon is there in any case; the settings with the
   `/usr/libexec/fancontrol-helper`,
   `/usr/share/applications/org.fancontrol.gui.desktop`,
   `/usr/share/polkit-1/actions/org.fancontrol.gui.policy`,
-  `/usr/share/icons/hicolor/scalable/apps/org.fancontrol.gui*.svg`.
+  `/usr/share/icons/hicolor/scalable/apps/org.fancontrol.gui*.svg`,
+  `/usr/share/locale/ru/LC_MESSAGES/fancontrol-gui.mo` (the Russian translation).
 
 ## Permissions and security
 
@@ -225,27 +250,31 @@ not pop up. The tray icon is there in any case; the settings with the
 
 Two controllers must not run at the same time. Before starting the new one,
 stop the old one (`sudo pkill -f 'fancontrol/fancontrol'`) and untick its
-entry (`FANControl`) in *Startup Applications*. The default range is taken
-from your `fancontrol.sh` — 60–85 °C; the variables `FANCONTROL_MIN_TEMP` and
-`FANCONTROL_MAX_TEMP` are also honoured until there is a settings file of our
-own.
+entry (`FANControl`) in *Startup Applications*. The default range is 60–85 °C
+— the lower bound is the one set by the original program's `fancontrol.sh`,
+the upper one is that program's default; the variables
+`FANCONTROL_MIN_TEMP` and `FANCONTROL_MAX_TEMP` are honoured until there is a
+settings file of our own.
 
 ## If something goes wrong
 
 - **No tray icon.** Run from a terminal with `G_MESSAGES_DEBUG=fancontrol`:
-  the line `значок в трее: …` shows whether the panel applet has seen the
-  program. Without installation the icon is taken from the source directory.
+  the line `tray icon: …` shows whether the panel applet has seen the program.
+  Without installation the icon is taken from the source directory.
 - **Asks for a password.** The polkit policy is missing or outdated — run
   `sudo ./build.sh install`.
-- **«Не удалось получить права…»** (Could not get permissions). Press
-  *«Повторить подключение»* (Retry connection) in the settings window, or
-  check that `/usr/libexec/fancontrol-helper` is in place.
+- **Could not get permissions.** Press *Retry connection* in the settings
+  window, or check that `/usr/libexec/fancontrol-helper` is in place.
 - **The fans did not return to system control** after a failure — start the
   program again (it returns them on exit) or reboot. If you quit keeping the
-  fan speeds, start the program and quit with the usual *«Выход»*.
+  fan speeds, start the program and quit with the usual *Quit*.
 - **Temperature sensor unavailable** — if the sensor cannot be read for
   several ticks in a row, the program hands the fans back to the system until
   it reappears.
+- **The interface is in the wrong language.** It follows the system language
+  (`LANGUAGE`, `LANG`); when there is no translation for it, the program is in
+  English. After `make install` the translation must be in
+  `/usr/share/locale/<lang>/LC_MESSAGES/fancontrol-gui.mo`.
 
 ## Differences from the original program
 
@@ -256,7 +285,8 @@ own.
   descent).
 - New: settings window, tray, passwordless autostart, any sensor and fan
   device, coefficients per fan, pausing, quitting with fixed fan speeds,
-  saving settings, the GUI runs as a regular user.
+  saving settings, English and Russian interface, the GUI runs as a regular
+  user.
 - Fans with PWM control (`pwm1` instead of `fanN_output`) are not supported —
   same as in the original program.
 
